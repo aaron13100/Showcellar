@@ -99,7 +99,7 @@ export async function getCommands(options) {
                 icon: 'stop'
             });
         }
-        if (options.clearQueue) {
+        if (options.clearQueue && playbackManager.canClearQueue()) {
             commands.push({
                 name: globalize.translate('ClearQueue'),
                 id: 'clearQueue',

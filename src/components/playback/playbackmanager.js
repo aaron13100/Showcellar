@@ -738,6 +738,21 @@ export class PlaybackManager {
         Events.trigger(player, 'playlistitemremove');
     }
 
+    /**
+     * Whether `clearQueue` can work for a player, so a menu offers "Clear queue" only where choosing it does
+     * something. A local player always can (the manager owns its queue); a remote player only when it implements
+     * clearQueue itself: the remote-control (session) player has no server command to send for it.
+     * @param {object} [player] The player to ask about; defaults to the current player.
+     * @returns {boolean} True when clearQueue(clearCurrentItem, player) will not throw.
+     */
+    canClearQueue(player = this._currentPlayer) {
+        if (player && !enableLocalPlaylistManagement(player)) {
+            return typeof player.clearQueue === 'function';
+        }
+
+        return true;
+    }
+
     trySetActiveDeviceName(name) {
         name = normalizeName(name);
 
