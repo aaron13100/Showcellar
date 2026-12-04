@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-09-24, 2026-11-15.
+// SlopTank modification notice: added or changed by SlopTank on 2026-09-24, 2026-11-15, 2026-12-04.
 /**
  * Owns per-player playback state reads: the currently playing item, media
  * source, play method and session id for a player, whether a player (or the
@@ -14,8 +14,34 @@
  * the shared context object and passes it to every collaborator factory.
  */
 
+import { PlaybackOrder } from '@jellyfin/sdk/lib/generated-client/models/playback-order';
 import { enableLocalPlaylistManagement } from './playerRegistry';
 import { PlaybackManagerError, PlaybackManagerErrorCode } from './playbackManagerError';
+
+/**
+ * Translates the web client's queue shuffle mode into the server's
+ * PlaybackOrder, the field progress reports carry and the server keeps on the
+ * session's PlayState. The server has no ShuffleMode field on a progress
+ * report, so this is the only way another device learns about shuffle.
+ * @param {string|undefined} shuffleMode 'Shuffle' or 'Sorted' (anything else
+ *   reads as not shuffled).
+ * @returns {string} PlaybackOrder.Shuffle or PlaybackOrder.Default.
+ */
+export function playbackOrderFromShuffleMode(shuffleMode) {
+    return shuffleMode === 'Shuffle' ? PlaybackOrder.Shuffle : PlaybackOrder.Default;
+}
+
+/**
+ * Inverse of playbackOrderFromShuffleMode: reads a session's PlayState
+ * PlaybackOrder back as the web client's queue shuffle mode, so a remote
+ * player answers getQueueShuffleMode with a value the shuffle toggle accepts.
+ * @param {string|undefined} playbackOrder The server's PlaybackOrder; a
+ *   missing value (an older client that never reported one) reads as sorted.
+ * @returns {string} 'Shuffle' or 'Sorted'.
+ */
+export function shuffleModeFromPlaybackOrder(playbackOrder) {
+    return playbackOrder === PlaybackOrder.Shuffle ? 'Shuffle' : 'Sorted';
+}
 
 /**
  * Creates the playback state module.
@@ -187,7 +213,7 @@ export function createPlaybackState(context) {
             state.PlayState.IsMuted = player.isMuted();
             state.PlayState.IsPaused = player.paused();
             state.PlayState.RepeatMode = manager.getRepeatMode(player);
-            state.PlayState.ShuffleMode = manager.getQueueShuffleMode(player);
+            state.PlayState.PlaybackOrder = playbackOrderFromShuffleMode(manager.getQueueShuffleMode(player));
             state.PlayState.MaxStreamingBitrate = manager.getMaxStreamingBitrate(player);
 
             state.PlayState.PositionTicks = getCurrentTicks(player);

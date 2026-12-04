@@ -1,4 +1,6 @@
+// SlopTank modification notice: added or changed by SlopTank on 2026-12-04.
 import { playbackManager } from '../../components/playback/playbackmanager';
+import { shuffleModeFromPlaybackOrder } from '../../components/playback/playbackState';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 import serverNotifications from '../../scripts/serverNotifications';
 import { PluginType } from '../../types/plugin.ts';
@@ -185,6 +187,9 @@ function getBasicEvents(oldPlayerData, newPlayerData) {
     if (oldPlayerData.PlayState.RepeatMode !== newPlayerData.PlayState.RepeatMode) {
         names.push('repeatmodechange');
     }
+    if (oldPlayerData.PlayState.PlaybackOrder !== newPlayerData.PlayState.PlaybackOrder) {
+        names.push('shufflequeuemodechange');
+    }
     return names;
 }
 
@@ -211,7 +216,7 @@ function copyNewStateOfBasicEvents(oldPlayerData, newPlayerData) {
     prepareOldData(oldPlayerData.PlayState, newPlayerData.PlayState, 'IsMuted');
     prepareOldData(oldPlayerData.PlayState, newPlayerData.PlayState, 'VolumeLevel');
     prepareOldData(oldPlayerData.PlayState, newPlayerData.PlayState, 'RepeatMode');
-    prepareOldData(oldPlayerData.PlayState, newPlayerData.PlayState, 'OrderMode');
+    prepareOldData(oldPlayerData.PlayState, newPlayerData.PlayState, 'PlaybackOrder');
 }
 
 function getChangedEvents(oldPlayerData, newPlayerData) {
@@ -553,7 +558,7 @@ class SessionPlayer {
     }
 
     getRepeatMode() {
-        // not supported?
+        return this.lastPlayerData?.PlayState?.RepeatMode;
     }
 
     setQueueShuffleMode(mode) {
@@ -563,7 +568,7 @@ class SessionPlayer {
     }
 
     getQueueShuffleMode() {
-        // not supported?
+        return shuffleModeFromPlaybackOrder(this.lastPlayerData?.PlayState?.PlaybackOrder);
     }
 
     displayContent(options) {
@@ -656,6 +661,21 @@ class SessionPlayer {
 
     getCurrentPlaylistItemId() {
         return this.lastPlayerData.PlaylistItemId;
+    }
+
+    /**
+     * Position of the remote session's current item in its queue, -1 when the
+     * session reports no current queue entry or the entry is not in its queue
+     * (the same answer the local queue gives). Previous-track and
+     * previous-chapter ask for it.
+     * @returns {number} Zero-based queue index, or -1.
+     */
+    getCurrentPlaylistIndex() {
+        const playlistItemId = this.lastPlayerData?.PlaylistItemId;
+        if (!playlistItemId) {
+            return -1;
+        }
+        return this.getTrackIndex(playlistItemId) ?? -1;
     }
 
     setCurrentPlaylistItem(playlistItemId) {
