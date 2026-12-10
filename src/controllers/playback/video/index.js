@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-07-18, 2026-07-19, 2026-07-22, 2026-07-23, 2026-07-24, 2026-07-28, 2026-08-01, 2026-08-03, 2026-08-09, 2026-08-11, 2026-08-28, 2026-09-08, 2026-09-09, 2026-09-23, 2026-09-24, 2026-09-29, 2026-10-07, 2026-10-13, 2026-10-16, 2026-11-01, 2026-11-15, 2026-12-04.
+// SlopTank modification notice: added or changed by SlopTank on 2026-07-18, 2026-07-19, 2026-07-22, 2026-07-23, 2026-07-24, 2026-07-28, 2026-08-01, 2026-08-03, 2026-08-09, 2026-08-11, 2026-08-28, 2026-09-08, 2026-09-09, 2026-09-23, 2026-09-24, 2026-09-29, 2026-10-07, 2026-10-13, 2026-10-16, 2026-11-01, 2026-11-15, 2026-12-04, 2026-12-10.
 /**
  * Video OSD controller: the composition root for the video playback page.
  *
@@ -340,6 +340,15 @@ export default function (view) {
     }
 
     function bindToPlayer(player) {
+        // This page is the screen for playback in this browser. Another device
+        // is watched from the remote control page, so go there; replace()
+        // keeps Back from returning to a page with nothing to show.
+        if (player && !player.isLocalPlayer) {
+            releaseCurrentPlayer();
+            appRouter.replace('queue');
+            return;
+        }
+
         if (player !== currentPlayer) {
             releaseCurrentPlayer();
             currentPlayer = player;
@@ -495,9 +504,9 @@ export default function (view) {
     }
 
     function onViewHideStopPlayback() {
-        if (playbackManager.isPlayingVideo()) {
-            shell.disableFullscreen();
-
+        // Leaving ends what this page was showing. A cast or remote session is
+        // not shown here, so it keeps playing.
+        if (playbackManager.isPlayingLocally(['Video'])) {
             videoInputControl.cancelPendingClick();
             const player = currentPlayer;
             view.removeEventListener('viewbeforehide', onViewHideStopPlayback);
@@ -513,8 +522,6 @@ export default function (view) {
             view.addEventListener('viewbeforehide', onViewHideStopPlayback);
         }
     }
-
-    shell.enableFullscreen();
 
     let currentPlayer;
     let isEnabled;
@@ -655,6 +662,7 @@ export default function (view) {
     view.addEventListener('viewbeforeshow', function () {
         headerElement.classList.add('osdHeader');
         setBackdropTransparency(TRANSPARENCY_LEVEL.Full);
+        shell.enableFullscreen();
     });
     view.addEventListener('viewshow', function () {
         // A hard reload can dispatch viewshow twice while the router falls back
@@ -686,6 +694,10 @@ export default function (view) {
         osd.stopOsdHideTimer();
         headerElement.classList.remove('osdHeader');
         headerElement.classList.remove('osdHeader-hidden');
+        // Undo viewbeforeshow on every way out. There may be no local player
+        // whose teardown would (a remote is selected, or nothing started).
+        setBackdropTransparency(TRANSPARENCY_LEVEL.None);
+        shell.disableFullscreen();
         Events.off(playbackManager, 'playerchange', onPlayerChange);
         releaseCurrentPlayer();
     });

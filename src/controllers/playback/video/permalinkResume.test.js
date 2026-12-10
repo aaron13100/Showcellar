@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-09-24, 2026-09-27, 2026-11-15.
+// SlopTank modification notice: added or changed by SlopTank on 2026-09-24, 2026-09-27, 2026-11-15, 2026-12-10.
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { ServerConnections } from 'lib/jellyfin-apiclient';
@@ -56,6 +56,7 @@ function fakePlaybackManager({ playResult } = {}) {
             currentPlayer = player;
         },
         getCurrentPlayer: () => currentPlayer,
+        getPlayerState: (player) => player.state ?? {},
         canPlay: () => true,
         play: (options) => {
             calls.play.push(options);
@@ -72,11 +73,11 @@ function fakePlaybackManager({ playResult } = {}) {
 }
 
 /** Offline apiClient implementing only the surface permalinkResume.js touches. */
-function offlineApiClient(itemFetchPromise) {
+function offlineApiClient(itemFetchPromise, serverId = SERVER_ID) {
     return {
         serverAddress: () => 'https://jellyfin.test.invalid',
-        serverInfo: () => ({ Id: SERVER_ID }),
-        serverId: () => SERVER_ID,
+        serverInfo: () => ({ Id: serverId }),
+        serverId: () => serverId,
         getCurrentUserId: () => 'user-1',
         getItem: () => itemFetchPromise
     };
@@ -189,5 +190,97 @@ describe('permalinkResume: double viewshow dispatch on a hard reload', () => {
         await Promise.resolve();
 
         expect(playbackManager.calls.play).toHaveLength(2);
+    });
+});
+
+describe('permalinkResume: another device is the selected player', () => {
+    afterEach(() => {
+        setRouteSearchOverride(null);
+        sessionStorage.clear();
+        document.querySelector('.toastContainer')?.replaceChildren();
+    });
+
+    /** A remote session, optionally already playing an item. */
+    const remote = (nowPlayingId) => ({
+        isLocalPlayer: false,
+        state: nowPlayingId ? { NowPlayingItem: { Id: nowPlayingId } } : {}
+    });
+
+    function openPermalink(itemId, extraQuery = '') {
+        // ServerConnections keeps the first client registered for a server id,
+        // so each case gets its own server.
+        const serverId = `${SERVER_ID}-${itemId}`;
+        setRouteSearchOverride(`?id=${itemId}&serverId=${serverId}${extraQuery}`);
+        ServerConnections.addApiClient(offlineApiClient(Promise.resolve({
+            Id: itemId,
+            ServerId: serverId,
+            UserData: { PlaybackPositionTicks: 300_000_000 }
+        }), serverId));
+    }
+
+    it('plays the item in the address on the remote, from its saved position', async () => {
+        openPermalink('item-remote');
+        const playbackManager = fakePlaybackManager({ playResult: Promise.resolve() });
+        playbackManager.setCurrentPlayer(remote('something-else'));
+        const preparing = [];
+
+        await createPermalinkResume({
+            setPermalinkPreparing: (isPreparing) => preparing.push(isPreparing),
+            canonicalizeVideoRoute: () => undefined,
+            playbackManager
+        }).resume();
+
+        expect(playbackManager.calls.play).toHaveLength(1);
+        expect(playbackManager.calls.play[0].items[0].Id).toBe('item-remote');
+        expect(playbackManager.calls.play[0].startPositionTicks).toBe(300_000_000);
+        // The video page is not the screen for this playback.
+        expect(preparing).toEqual([]);
+        expect(playbackManager.calls.unpause).toBe(0);
+        expect(playbackManager.calls.pause).toBe(0);
+    });
+
+    it('does not restart an item the remote is already playing', async () => {
+        openPermalink('item-already-playing');
+        const playbackManager = fakePlaybackManager({ playResult: Promise.resolve() });
+        playbackManager.setCurrentPlayer(remote('item-already-playing'));
+
+        await newResumeInstance(playbackManager).resume();
+
+        expect(playbackManager.calls.play).toHaveLength(0);
+    });
+
+    it('honours an explicit start time even for the item already playing', async () => {
+        openPermalink('item-timed', '&t=90');
+        const playbackManager = fakePlaybackManager({ playResult: Promise.resolve() });
+        playbackManager.setCurrentPlayer(remote('item-timed'));
+
+        await newResumeInstance(playbackManager).resume();
+
+        expect(playbackManager.calls.play).toHaveLength(1);
+        expect(playbackManager.calls.play[0].startPositionTicks).toBe(900_000_000);
+    });
+
+    it('sends the item to a remote picked while it was still being fetched', async () => {
+        openPermalink('item-cast-while-preparing');
+        const playbackManager = fakePlaybackManager({ playResult: Promise.resolve() });
+
+        const resumed = newResumeInstance(playbackManager).resume();
+        playbackManager.setCurrentPlayer(remote());
+        await resumed;
+
+        expect(playbackManager.calls.play).toHaveLength(1);
+        expect(playbackManager.calls.play[0].items[0].Id).toBe('item-cast-while-preparing');
+    });
+
+    it('reports why the remote did not get the item', async () => {
+        openPermalink('item-send-fails');
+        const refused = Promise.reject(Object.assign(new TypeError('Service Unavailable'), { status: 503 }));
+        refused.catch(() => undefined);
+        const playbackManager = fakePlaybackManager({ playResult: refused });
+        playbackManager.setCurrentPlayer(remote());
+
+        await newResumeInstance(playbackManager).resume();
+
+        expect(document.querySelector('.toastContainer')?.textContent).toContain('(503)');
     });
 });

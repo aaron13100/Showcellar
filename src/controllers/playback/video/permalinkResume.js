@@ -1,8 +1,9 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-09-24, 2026-09-27, 2026-10-13, 2026-10-16, 2026-11-03, 2026-11-15.
+// SlopTank modification notice: added or changed by SlopTank on 2026-09-24, 2026-09-27, 2026-10-13, 2026-10-16, 2026-11-03, 2026-11-15, 2026-12-10.
 /**
  * Resume-from-permalink playback: opening (or reloading) a video page URL
  * that carries `?id=&serverId=` re-fetches the item and resumes playback at
- * the right position and paused/playing state.
+ * the right position and paused/playing state. When another device is the
+ * selected player, the item is sent there instead.
  *
  * Extracted from video/index.js (queue task c273, t_260922_231151_281) so
  * the position-source priority this fix added -- an explicit permalink
@@ -17,6 +18,8 @@
 import { playbackManager as defaultPlaybackManager } from '../../../components/playback/playbackmanager';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 import { appRouter } from '../../../components/router/appRouter';
+import toast from '../../../components/toast/toast';
+import globalize from '../../../lib/globalize';
 import { getParameterByName } from '../../../utils/url.ts';
 import { permalinkStartSecondsToTicks } from '../../../components/router/permalinkId.ts';
 import { readReloadResumeSnapshot } from '../../../components/playback/playbackReloadSnapshot';
@@ -74,8 +77,123 @@ let activeResumePromise = null;
 export function createPermalinkResume({ setPermalinkPreparing, canonicalizeVideoRoute, playbackManager = defaultPlaybackManager }) {
     let permalinkResumePromise;
 
+    /** The selected player when it is another device (remote session or cast), else null. */
+    function remotePlayer() {
+        const player = playbackManager.getCurrentPlayer();
+        return player && !player.isLocalPlayer ? player : null;
+    }
+
+    /**
+     * Hands the item to the selected device and leaves its transport alone. An
+     * item it is already playing is not restarted unless the link names a
+     * start time.
+     */
+    function playOnRemote(item, requestedStartTicks) {
+        const player = remotePlayer();
+        if (!player || !playbackManager.canPlay(item)
+            || (requestedStartTicks === null && playbackManager.getPlayerState(player).NowPlayingItem?.Id === item.Id)) {
+            return;
+        }
+
+        return playbackManager.play({
+            items: [item],
+            startPositionTicks: requestedStartTicks ?? (item.UserData?.PlaybackPositionTicks || 0)
+        });
+    }
+
+    function onResumeFailed(error) {
+        console.error('failed to resume item from permalink: ', error);
+        // With another device selected the remote control page is on screen:
+        // say what failed there rather than navigating away from it.
+        if (remotePlayer()) {
+            toast(`${globalize.translate('HeaderPlaybackError')} (${error?.status ?? error?.message ?? error})`);
+            return;
+        }
+
+        appRouter.goHome();
+    }
+
+    function resumeOnRemote({ id, apiClient, requestedStartTicks }) {
+        return apiClient.getItem(apiClient.getCurrentUserId(), id)
+            .then((item) => playOnRemote(item, requestedStartTicks))
+            .catch(onResumeFailed);
+    }
+
+    function resumeHere({ id, serverId, apiClient, requestedStartTicks }) {
+        // A permalink watch link (/web/w/<id>?t=<seconds>, see
+        // permalinkId.permalinkStartSecondsToTicks) resolves to this same
+        // /web/video route with a 't' query param appended; it always wins
+        // over any saved resume position when present and valid. Next is a
+        // same-tab reload snapshot: it captures the exact position and
+        // paused state a network progress report can miss at unload (see
+        // playbackReloadSnapshot.js). Server UserData is the last resort --
+        // a fresh visit, cross-device Continue Watching, or an
+        // expired/mismatched snapshot. The snapshot read is non-destructive:
+        // this app can dispatch `viewshow` (and so this resume path) more
+        // than once for a single real reload, and every dispatch must see
+        // the same answer -- see readReloadResumeSnapshot's own comment.
+        const reloadSnapshot = requestedStartTicks === null ?
+            readReloadResumeSnapshot({ itemId: id, serverId }) :
+            null;
+
+        const startupTraceId = beginPlaybackStartupTrace({
+            itemId: id,
+            serverId,
+            apiClient,
+            stage: 'item-fetch'
+        });
+        setPermalinkPreparing(true, startupTraceId);
+
+        let itemFetched = false;
+        return apiClient.getItem(apiClient.getCurrentUserId(), id).then((item) => {
+            itemFetched = true;
+            recordPlaybackStartupTrace(startupTraceId, 'item-fetch', { outcome: 'resolved' });
+            // A device picked while the item was loading gets it instead.
+            const remote = remotePlayer();
+            if (!remote) {
+                canonicalizeVideoRoute(item);
+            }
+
+            if (playbackManager.getCurrentPlayer() || !playbackManager.canPlay(item)) {
+                cancelPlaybackStartupTrace(startupTraceId, 'superseded');
+                setPermalinkPreparing(false, startupTraceId);
+                return remote ? playOnRemote(item, requestedStartTicks) : undefined;
+            }
+
+            return playbackManager.play({
+                items: [item],
+                startupTraceId,
+                startPositionTicks: requestedStartTicks ?? reloadSnapshot?.positionTicks ?? (item.UserData?.PlaybackPositionTicks || 0),
+                fullscreen: true,
+                alreadyOnVideoOsd: true
+            });
+        }).then(() => {
+            // The first play() can be interrupted while the resume seek is
+            // applied. Retry automatically once preparation has completed so
+            // a direct link never depends on a click made during startup --
+            // unless the reload snapshot says the item was paused, which is
+            // the only place that intent lives (UserData has no such flag).
+            const player = playbackManager.getCurrentPlayer();
+            if (!player?.isLocalPlayer) {
+                return;
+            }
+            if (reloadSnapshot?.paused) {
+                return playbackManager.pause(player);
+            }
+            if (playbackManager.paused(player)) {
+                return playbackManager.unpause(player);
+            }
+        }).catch((error) => {
+            failPlaybackStartupTrace(startupTraceId, itemFetched ? 'playback-start' : 'item-fetch', {
+                httpStatus: Number.isInteger(error?.status) ? error.status : undefined
+            });
+            setPermalinkPreparing(false, startupTraceId);
+            onResumeFailed(error);
+        });
+    }
+
     function resume() {
-        if (playbackManager.getCurrentPlayer() || permalinkResumePromise) {
+        if (playbackManager.getCurrentPlayer()?.isLocalPlayer || permalinkResumePromise) {
             return permalinkResumePromise;
         }
 
@@ -94,75 +212,13 @@ export function createPermalinkResume({ setPermalinkPreparing, canonicalizeVideo
             return activeResumePromise;
         }
 
-        // A permalink watch link (/web/w/<id>?t=<seconds>, see
-        // permalinkId.permalinkStartSecondsToTicks) resolves to this same
-        // /web/video route with a 't' query param appended; it always wins
-        // over any saved resume position when present and valid. Next is a
-        // same-tab reload snapshot: it captures the exact position and
-        // paused state a network progress report can miss at unload (see
-        // playbackReloadSnapshot.js). Server UserData is the last resort --
-        // a fresh visit, cross-device Continue Watching, or an
-        // expired/mismatched snapshot. The snapshot read is non-destructive:
-        // this app can dispatch `viewshow` (and so this resume path) more
-        // than once for a single real reload, and every dispatch must see
-        // the same answer -- see readReloadResumeSnapshot's own comment.
-        const requestedStartTicks = permalinkStartSecondsToTicks(getParameterByName('t'));
-        const reloadSnapshot = requestedStartTicks === null ?
-            readReloadResumeSnapshot({ itemId: id, serverId }) :
-            null;
-
-        const apiClient = ServerConnections.getApiClient(serverId);
-        const startupTraceId = beginPlaybackStartupTrace({
-            itemId: id,
+        const request = {
+            id,
             serverId,
-            apiClient,
-            stage: 'item-fetch'
-        });
-        setPermalinkPreparing(true, startupTraceId);
-
-        let itemFetched = false;
-        permalinkResumePromise = apiClient.getItem(apiClient.getCurrentUserId(), id).then((item) => {
-            itemFetched = true;
-            recordPlaybackStartupTrace(startupTraceId, 'item-fetch', { outcome: 'resolved' });
-            canonicalizeVideoRoute(item);
-
-            if (playbackManager.getCurrentPlayer() || !playbackManager.canPlay(item)) {
-                cancelPlaybackStartupTrace(startupTraceId, 'superseded');
-                setPermalinkPreparing(false, startupTraceId);
-                return;
-            }
-
-            return playbackManager.play({
-                items: [item],
-                startupTraceId,
-                startPositionTicks: requestedStartTicks ?? reloadSnapshot?.positionTicks ?? (item.UserData?.PlaybackPositionTicks || 0),
-                fullscreen: true,
-                alreadyOnVideoOsd: true
-            });
-        }).then(() => {
-            // The first play() can be interrupted while the resume seek is
-            // applied. Retry automatically once preparation has completed so
-            // a direct link never depends on a click made during startup --
-            // unless the reload snapshot says the item was paused, which is
-            // the only place that intent lives (UserData has no such flag).
-            const player = playbackManager.getCurrentPlayer();
-            if (!player) {
-                return;
-            }
-            if (reloadSnapshot?.paused) {
-                return playbackManager.pause(player);
-            }
-            if (playbackManager.paused(player)) {
-                return playbackManager.unpause(player);
-            }
-        }).catch((error) => {
-            failPlaybackStartupTrace(startupTraceId, itemFetched ? 'playback-start' : 'item-fetch', {
-                httpStatus: Number.isInteger(error?.status) ? error.status : undefined
-            });
-            setPermalinkPreparing(false, startupTraceId);
-            console.error('failed to resume item from permalink: ', error);
-            appRouter.goHome();
-        }).finally(() => {
+            apiClient: ServerConnections.getApiClient(serverId),
+            requestedStartTicks: permalinkStartSecondsToTicks(getParameterByName('t'))
+        };
+        permalinkResumePromise = (remotePlayer() ? resumeOnRemote(request) : resumeHere(request)).finally(() => {
             permalinkResumePromise = null;
             if (activeResumeKey === resumeKey) {
                 activeResumeKey = null;
