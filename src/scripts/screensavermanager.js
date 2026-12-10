@@ -1,3 +1,4 @@
+// SlopTank modification notice: added or changed by SlopTank on 2026-12-10.
 import { playbackManager } from 'components/playback/playbackmanager';
 import { pluginManager } from 'components/pluginManager';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
@@ -123,7 +124,8 @@ function ScreenSaverManager() {
             return;
         }
 
-        if (playbackManager.isPlayingVideo() && !playbackManager.paused()) {
+        // Only video on this screen holds it off; a video on another device does not.
+        if (playbackManager.isPlayingLocally(['Video']) && !playbackManager.paused()) {
             return;
         }
 
