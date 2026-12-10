@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-10-07, 2026-11-15, 2026-12-04.
+// SlopTank modification notice: added or changed by SlopTank on 2026-10-07, 2026-11-15, 2026-12-04, 2026-12-10.
 /**
  * Up Next prompt timing (c189, c331).
  *
@@ -12,14 +12,12 @@
  * available (legacy server, fetch
  * failure) the prompt keeps exactly the historical fixed-timing behavior.
  *
- * Driven through createUpNextControl with plain adapter object literals in
- * the style of src/components/playback/skipsegment.test.ts; userSettings and
- * the event utility run for real. The upnext dialog module is genuinely
- * loaded (statically preloaded below, the same collect-time pattern this
- * repo uses for heavy real modules), so a fired prompt is observable as the
- * 'upnext' visible-menu state; the injected playback adapter keeps
- * nextItem pending so the test never waits on (or constructs) the dialog
- * itself, which is a separate component with its own server dependency.
+ * Driven through createUpNextControl with a plain playback adapter literal in
+ * the style of src/components/playback/skipsegment.test.ts; userSettings, the
+ * event utility, the OSD visibility controller and the upnext dialog all run
+ * for real, so a fired prompt is observable as the rendered card holding the
+ * OSD's 'upnext' menu. With no server connected the dialog keeps its static
+ * "next episode" text.
  *
  * The preload happens at module-collect time, outside every per-test
  * budget: a cold transform of the dialog's import graph costs tens of
@@ -36,6 +34,7 @@ import * as userSettings from 'scripts/settings/userSettings';
 // resolves from cache; see the module comment above.
 import '../../../components/upnextdialog/upnextdialog';
 import { createEpisodeContentEndRequestTracker, fetchEpisodeContentEnd } from './episodeContentEnd';
+import { createOsdVisibility } from './osdVisibility';
 import { createUpNextControl } from './upNextControl';
 
 const RUNTIME_TICKS = 45 * TICKS_PER_MINUTE;
@@ -43,39 +42,52 @@ const RUNTIME_TICKS = 45 * TICKS_PER_MINUTE;
 const SETTLED_BUDGET_MS = 5_000;
 const POLL_INTERVAL_MS = 100;
 
-/**
- * A next item whose arrival nothing in this file waits on: showComingUpNext
- * only consumes it after the prompt state is already observable, and the
- * real UpNextDialog construction needs a live server connection.
- */
-function pendingNextItem() {
-    return new Promise(() => undefined);
+const NEXT_EPISODE = { Id: 'next-episode', Type: 'Episode', Name: 'Next Episode' };
+
+interface HarnessOptions {
+    overlayEnabled?: boolean;
+    /** What the queue holds after the current episode; null on the last one. */
+    queued?: typeof NEXT_EPISODE | null;
+    /** The server lookup of the queued item; the real manager rejects with no reason on an empty queue. */
+    fetchNext?: () => Promise<unknown>;
 }
 
-function createUpNext({ overlayEnabled = true } = {}) {
-    const nextItem = { Id: 'next-episode', Type: 'Episode', Name: 'Next Episode' };
-    const visibleMenu = { current: null as string | null };
+function createUpNext({ overlayEnabled = true, queued = NEXT_EPISODE, fetchNext }: HarnessOptions = {}) {
+    const queue = { next: queued };
     let nextItemRequests = 0;
     const playback = {
         duration: () => RUNTIME_TICKS,
-        getNextItem: () => nextItem,
+        getNextItem: () => (queue.next ? { item: queue.next } : null),
         nextItem: () => {
             nextItemRequests += 1;
-            return pendingNextItem();
-        }
-    };
-    const osd = {
-        getVisibleMenu: () => visibleMenu.current,
-        setVisibleMenu: (menu: string | null) => {
-            visibleMenu.current = menu;
+            if (fetchNext) return fetchNext();
+            return queue.next ? Promise.resolve(queue.next) : Promise.reject();
         }
     };
     const view = document.createElement('div');
+    view.innerHTML = '<div class="osdHeader"></div><div class="videoOsdBottom videoOsdBottom-hidden hide"></div>'
+        + '<div class="upNextContainer hide"></div>';
+    const controls = view.querySelector('.videoOsdBottom') as HTMLElement;
+    const card = view.querySelector('.upNextContainer') as HTMLElement;
+    const osd = createOsdVisibility({
+        headerElement: view.querySelector('.osdHeader') as HTMLElement,
+        osdBottomElement: controls,
+        canAutoHide: () => false,
+        toggleSubtitleSync: () => undefined
+    });
     userSettings.enableNextVideoInfoOverlay(overlayEnabled);
     const upNext = createUpNextControl({ view, playback, osd });
     return {
         upNext,
-        promptShown: () => visibleMenu.current === 'upnext',
+        osd,
+        queue,
+        promptShown: () => osd.getVisibleMenu() === 'upnext' && !card.classList.contains('hide'),
+        cardRendered: () => card.childElementCount > 0,
+        /** What a mouse move or key press does: ask for the playback controls and report whether they appeared. */
+        askForControls: () => {
+            osd.showOsd();
+            return !controls.classList.contains('hide') && !controls.classList.contains('videoOsdBottom-hidden');
+        },
         nextItemRequests: () => nextItemRequests
     };
 }
@@ -89,7 +101,8 @@ async function settleUntil(check: () => boolean, budgetMs: number) {
 }
 
 const episode = { Id: 'current-episode', Type: 'Episode' };
-const player = {};
+// The card reads the runtime for its countdown; 0 means unknown, so it starts none.
+const player = { name: 'Test Video Player', isLocalPlayer: true, duration: () => 0 };
 
 describe('showComingUpNextIfNeeded content-end boundary', () => {
     it('prompts at the content-end boundary even with 100 seconds remaining', async () => {
@@ -244,4 +257,97 @@ describe('Up Next timing from the EpisodeContentEnd answer (c331)', () => {
         await expectPromptAt(boundary, 3139, false);
         await expectPromptAt(boundary, 3141, true);
     }, 30_000);
+});
+
+describe('Up Next when no card can be shown', () => {
+    const boundary = RUNTIME_TICKS - 100 * TICKS_PER_SECOND;
+    const update = (control: ReturnType<typeof createUpNext>, ticks = boundary) =>
+        control.upNext.showComingUpNextIfNeeded(player, episode, ticks, RUNTIME_TICKS, boundary);
+    const menuClaimed = (control: ReturnType<typeof createUpNext>) => () => control.osd.getVisibleMenu() === 'upnext';
+
+    /** A next-episode lookup the test answers when it chooses to. */
+    function slowLookup() {
+        const lookup: { deliver: (item: unknown) => void } = { deliver: () => undefined };
+        const control = createUpNext({ fetchNext: () => new Promise(resolve => {
+            lookup.deliver = resolve;
+        }) });
+        return { control, lookup };
+    }
+
+    it('leaves the controls usable on the last episode of the queue', async () => {
+        const last = createUpNext({ queued: null });
+
+        update(last);
+        await settleUntil(menuClaimed(last), SETTLED_BUDGET_MS);
+
+        expect(last.cardRendered()).toBe(false);
+        expect(last.askForControls()).toBe(true);
+    }, 15_000);
+
+    it('does nothing when the outro prompt fires on the last episode', async () => {
+        const last = createUpNext({ queued: null });
+
+        last.upNext.onPromptSkip.call(player, null, { EndTicks: RUNTIME_TICKS });
+        await settleUntil(menuClaimed(last), SETTLED_BUDGET_MS);
+
+        expect(last.nextItemRequests()).toBe(0);
+        expect(last.askForControls()).toBe(true);
+    }, 15_000);
+
+    it('offers an episode queued after the prompt point had passed', async () => {
+        const control = createUpNext({ queued: null });
+        update(control);
+        await settleUntil(menuClaimed(control), SETTLED_BUDGET_MS);
+
+        control.queue.next = NEXT_EPISODE;
+        update(control, boundary + TICKS_PER_SECOND);
+        await settleUntil(control.promptShown, SETTLED_BUDGET_MS);
+
+        expect(control.promptShown()).toBe(true);
+    }, 30_000);
+
+    it('leaves the controls usable and asks once when the next episode cannot be fetched', async () => {
+        const failing = createUpNext({ fetchNext: () => Promise.reject(Object.assign(new Error('gone'), { status: 404 })) });
+
+        update(failing);
+        await settleUntil(() => failing.nextItemRequests() > 0, SETTLED_BUDGET_MS);
+        await settleUntil(() => false, POLL_INTERVAL_MS);
+        update(failing, boundary + TICKS_PER_SECOND);
+        await settleUntil(() => failing.nextItemRequests() > 1, SETTLED_BUDGET_MS);
+
+        expect(failing.nextItemRequests()).toBe(1);
+        expect(failing.cardRendered()).toBe(false);
+        expect(failing.askForControls()).toBe(true);
+    }, 30_000);
+
+    it('waits for the controls to close when they were opened during the lookup', async () => {
+        const { control, lookup } = slowLookup();
+        update(control);
+        await settleUntil(() => control.nextItemRequests() > 0, SETTLED_BUDGET_MS);
+
+        expect(control.askForControls()).toBe(true);
+        lookup.deliver(NEXT_EPISODE);
+        await settleUntil(control.cardRendered, SETTLED_BUDGET_MS);
+        expect(control.cardRendered()).toBe(false);
+
+        control.osd.hideOsd();
+        update(control, boundary + TICKS_PER_SECOND);
+        await settleUntil(() => control.nextItemRequests() > 1, SETTLED_BUDGET_MS);
+        lookup.deliver(NEXT_EPISODE);
+        await settleUntil(control.promptShown, SETTLED_BUDGET_MS);
+        expect(control.promptShown()).toBe(true);
+    }, 30_000);
+
+    it('drops a result that arrives after playback moved on', async () => {
+        const { control, lookup } = slowLookup();
+        update(control);
+        await settleUntil(() => control.nextItemRequests() > 0, SETTLED_BUDGET_MS);
+
+        control.upNext.reset();
+        lookup.deliver(NEXT_EPISODE);
+        await settleUntil(control.cardRendered, SETTLED_BUDGET_MS);
+
+        expect(control.cardRendered()).toBe(false);
+        expect(control.askForControls()).toBe(true);
+    }, 15_000);
 });
