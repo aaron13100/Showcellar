@@ -69,6 +69,30 @@ describe('errorSuffix', () => {
         expect(suffix).toBe(' (HTTP 502)');
     });
 
+    // The generated SDK rejects with an AxiosError: the body is already read, on err.response.data.
+    it('surfaces the server reason from an SDK request error', async () => {
+        const problem = Object.assign(new Error('Request failed with status code 409'), {
+            status: 409,
+            response: { status: 409, data: { title: 'content-mismatch', detail: 'Not the same file.' } }
+        });
+        const text = Object.assign(new Error('Request failed with status code 401'), {
+            response: { status: 401, data: 'Unauthorized access' }
+        });
+
+        expect(await errorSuffix(problem)).toBe(' (content-mismatch: Not the same file.)');
+        expect(await errorSuffix(text)).toBe(' (Unauthorized access)');
+    });
+
+    it('reports the status of an SDK request error whose body is a page or empty', async () => {
+        const page = Object.assign(new Error('Request failed with status code 503'), {
+            status: 503,
+            response: { status: 503, data: '<html>starting</html>' }
+        });
+
+        expect(await errorSuffix(page)).toBe(' (HTTP 503)');
+        expect(await errorSuffix(Object.assign(new Error('x'), { response: { status: 500, data: '' } }))).toBe(' (HTTP 500)');
+    });
+
     it('degrades to empty for an empty rejection', async () => {
         expect(await errorSuffix(null)).toBe('');
     });

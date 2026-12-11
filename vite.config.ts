@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-07-18, 2026-07-19, 2026-07-23, 2026-07-24, 2026-09-09, 2026-10-01, 2026-11-15.
+// SlopTank modification notice: added or changed by SlopTank on 2026-07-18, 2026-07-19, 2026-07-23, 2026-07-24, 2026-09-09, 2026-10-01, 2026-11-15, 2026-12-11.
 /// <reference types="vitest" />
 /// <reference types="vite/client" />
 import { readFile } from 'node:fs/promises';
@@ -46,6 +46,24 @@ function workerAsInertClass(): Plugin {
     };
 }
 
+/**
+ * jsdom applies no stylesheets, and vitest already discards their contents.
+ * Compiling them anyway holds the module server long enough, for a test that
+ * imports many screens, that a worker's request for one times out.
+ */
+function stylesAsEmpty(): Plugin {
+    return {
+        name: 'styles-as-empty',
+        enforce: 'pre',
+        resolveId(source) {
+            return /\.s?css$/.test(source) ? '\0empty-style' : null;
+        },
+        load(id) {
+            return id === '\0empty-style' ? '' : null;
+        }
+    };
+}
+
 export default defineConfig({
     // Mirror webpack.common.js's DefinePlugin globals so any module in the
     // app graph is loadable under vitest.
@@ -57,7 +75,7 @@ export default defineConfig({
         __USE_SYSTEM_FONTS__: false,
         __WEBPACK_SERVE__: false
     },
-    plugins: [ tsconfigPaths(), htmlAsString(), workerAsInertClass() ],
+    plugins: [ tsconfigPaths(), htmlAsString(), workerAsInertClass(), stylesAsEmpty() ],
     test: {
         include: [ 'src/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}' ],
         coverage: {

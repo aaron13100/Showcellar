@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import loading from 'components/loading/loading';
 
-import { loadView } from './viewLoad';
+import { clearViewLoadError, loadView, showViewLoadError } from './viewLoad';
 
 let view: HTMLElement;
 
@@ -21,6 +21,21 @@ beforeEach(() => {
 afterEach(() => {
     view.remove();
     loading.hide();
+});
+
+describe('loadView with a form the load fills in', () => {
+    it('hides the form when the load fails and brings it back once a retry succeeds', async () => {
+        const view = document.createElement('div');
+        view.innerHTML = '<form></form>';
+        const form = view.querySelector('form') as HTMLFormElement;
+        const run = (request: Promise<unknown>) => loadView({ view, form, request, retry: () => undefined });
+
+        await run(Promise.reject(new Error('offline')));
+        expect(form.hidden).toBe(true);
+
+        await run(Promise.resolve());
+        expect(form.hidden).toBe(false);
+    });
 });
 
 describe('loadView', () => {
@@ -83,6 +98,18 @@ describe('loadView', () => {
         errors()[0].querySelector('button')?.click();
 
         expect(retries).toBe(1);
+        expect(errors()).toHaveLength(0);
+    });
+});
+
+describe('showViewLoadError', () => {
+    it('releases the spinner for a load that is not run through loadView', async () => {
+        await showViewLoadError(view, new TypeError('Failed to fetch'), () => undefined);
+
+        expect(spinnerActive()).toBe(false);
+        expect(errors()).toHaveLength(1);
+
+        clearViewLoadError(view);
         expect(errors()).toHaveLength(0);
     });
 });

@@ -1182,6 +1182,7 @@
     "Menu": "Menu",
     "MenuOpen": "Open Menu",
     "MenuClose": "Close Menu",
+    "MessageActionFailed": "Could not complete this action.",
     "MessageAddRepository": "If you wish to add a repository, click the button next to the header and fill out the requested information.",
     "MessageAreYouSureDeleteSubtitles": "Are you sure you wish to delete this subtitle file?",
     "MessageAreYouSureYouWishToRemoveMediaFolder": "Are you sure you wish to remove this media folder?",

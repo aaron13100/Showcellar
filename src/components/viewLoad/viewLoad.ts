@@ -15,25 +15,40 @@ export interface ViewLoad<T> {
     view: Element
     /** The request the spinner is waiting for. */
     request: PromiseLike<T>
-    /** Draws the result. A failure in here is reported like a failed request. */
+    /**
+     * Draws the result, returning a promise for any further requests it needs.
+     * A failure in here is reported like a failed request.
+     */
     render?: (result: T) => unknown
     /** Runs the whole load again, from the Retry button. */
     retry: () => unknown
     /** Releases the caller's own loading state, on both outcomes. */
     release?: () => void
+    /**
+     * A form this load fills in. Saving it without that data would write blanks
+     * over the saved values, so it stays hidden until a load succeeds.
+     */
+    form?: Element | null
 }
 
-function clearViewLoadError(view: Element) {
+/**
+ * Takes away an earlier failure, when a load that does not go through
+ * loadView starts again.
+ * @param view - Element that shows the failure.
+ */
+export function clearViewLoadError(view: Element) {
     view.querySelector(`:scope > .${ERROR_CLASS}`)?.remove();
 }
 
 /**
- * Tells the viewer why this view could not load, with a way to try again.
+ * Tells the viewer why this view could not load, with a way to try again, and
+ * releases the spinner.
  * @param view - Element that shows the failure, above its other content.
  * @param error - The rejection from the request.
  * @param retry - Runs the load again.
  */
 export function showViewLoadError(view: Element, error: unknown, retry: () => unknown) {
+    loading.hide();
     console.error('[viewLoad] could not load the view', error);
 
     return errorSuffix(error as Response).then(suffix => {
@@ -66,14 +81,18 @@ export function showViewLoadError(view: Element, error: unknown, retry: () => un
  * releases the spinner. The caller shows the spinner when it starts the request.
  * @returns A promise that settles when the view is drawn; it never rejects.
  */
-export function loadView<T>({ view, request, render, retry, release }: ViewLoad<T>): Promise<void> {
+export function loadView<T>({ view, request, render, retry, release, form }: ViewLoad<T>): Promise<void> {
     clearViewLoadError(view);
 
     return Promise.resolve(request)
-        .then(result => {
-            render?.(result);
+        .then(result => render?.(result))
+        .then(() => {
+            form?.removeAttribute('hidden');
         })
-        .catch(error => showViewLoadError(view, error, retry))
+        .catch(error => {
+            form?.setAttribute('hidden', '');
+            return showViewLoadError(view, error, retry);
+        })
         .finally(() => {
             release?.();
             loading.hide();
