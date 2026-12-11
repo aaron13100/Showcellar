@@ -1,0 +1,13 @@
+/* SlopTank modification notice: added or changed by SlopTank on 2026-12-11. */
+.viewLoadError {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 2em 1em;
+    text-align: center;
+
+    p {
+        max-width: 40em;
+        margin: 0 auto 1em;
+        overflow-wrap: anywhere;
+    }
+}
