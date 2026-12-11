@@ -1,3 +1,4 @@
+// SlopTank modification notice: added or changed by SlopTank on 2026-12-11.
 import cardBuilder from 'components/cardbuilder/cardBuilder';
 import imageLoader from 'components/images/imageLoader';
 import layoutManager from 'components/layoutManager';
@@ -9,6 +10,7 @@ import { getBackdropShape } from 'utils/card';
 import 'elements/emby-itemscontainer/emby-itemscontainer';
 
 import 'styles/scrollstyles.scss';
+import { loadView } from 'components/viewLoad/viewLoad';
 
 function getUpcomingPromise(context, params) {
     loading.show();
@@ -25,17 +27,21 @@ function getUpcomingPromise(context, params) {
 }
 
 function loadUpcoming(context, params, promise) {
-    promise.then(function (result) {
-        const items = result.Items;
+    loadView({
+        view: context,
+        request: promise,
+        render: (result) => {
+            const items = result.Items;
 
-        if (items.length) {
-            context.querySelector('.noItemsMessage').style.display = 'none';
-        } else {
-            context.querySelector('.noItemsMessage').style.display = 'block';
-        }
+            if (items.length) {
+                context.querySelector('.noItemsMessage').style.display = 'none';
+            } else {
+                context.querySelector('.noItemsMessage').style.display = 'block';
+            }
 
-        renderUpcoming(context.querySelector('#upcomingItems'), items);
-        loading.hide();
+            renderUpcoming(context.querySelector('#upcomingItems'), items);
+        },
+        retry: () => loadUpcoming(context, params, getUpcomingPromise(context, params))
     });
 }
 

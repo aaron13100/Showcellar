@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09.
+// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09, 2026-12-11.
 import loading from '../../components/loading/loading';
 import libraryBrowser from '../../scripts/libraryBrowser';
 import { AlphaPicker } from '../../components/alphaPicker/alphaPicker';
@@ -9,6 +9,7 @@ import * as userSettings from '../../scripts/settings/userSettings';
 import globalize from '../../lib/globalize';
 import '../../elements/emby-itemscontainer/emby-itemscontainer';
 import { loadDynamicModule } from 'utils/dynamicImport';
+import { loadView } from 'components/viewLoad/viewLoad';
 
 export default function (view, params, tabContent) {
     function getPageData() {
@@ -69,132 +70,138 @@ export default function (view, params, tabContent) {
         isLoading = true;
         const query = getQuery();
         this.alphaPicker?.updateControls(query);
-        ApiClient.getItems(ApiClient.getCurrentUserId(), query).then((result) => {
-            function onNextPageClick() {
-                if (isLoading) {
-                    return;
+        loadView({
+            view: tabContent,
+            request: ApiClient.getItems(ApiClient.getCurrentUserId(), query),
+            render: (result) => {
+                function onNextPageClick() {
+                    if (isLoading) {
+                        return;
+                    }
+
+                    if (userSettings.libraryPageSize() > 0) {
+                        query.StartIndex += query.Limit;
+                    }
+                    reloadItems(tabContent);
                 }
 
-                if (userSettings.libraryPageSize() > 0) {
-                    query.StartIndex += query.Limit;
+                function onPreviousPageClick() {
+                    if (isLoading) {
+                        return;
+                    }
+
+                    if (userSettings.libraryPageSize() > 0) {
+                        query.StartIndex = Math.max(0, query.StartIndex - query.Limit);
+                    }
+                    reloadItems(tabContent);
                 }
-                reloadItems(tabContent);
-            }
 
-            function onPreviousPageClick() {
-                if (isLoading) {
-                    return;
+                window.scrollTo(0, 0);
+                let html;
+                const pagingHtml = libraryBrowser.getQueryPagingHtml({
+                    startIndex: query.StartIndex,
+                    limit: query.Limit,
+                    totalRecordCount: result.TotalRecordCount,
+                    showLimit: false,
+                    updatePageSizeSetting: false,
+                    addLayoutButton: false,
+                    sortButton: false,
+                    filterButton: false
+                });
+                const viewStyle = this.getCurrentViewStyle();
+                if (viewStyle == 'Thumb') {
+                    html = cardBuilder.getCardsHtml({
+                        items: result.Items,
+                        shape: 'backdrop',
+                        preferThumb: true,
+                        context: 'movies',
+                        overlayPlayButton: true,
+                        centerText: true,
+                        showTitle: true
+                    });
+                } else if (viewStyle == 'ThumbCard') {
+                    html = cardBuilder.getCardsHtml({
+                        items: result.Items,
+                        shape: 'backdrop',
+                        preferThumb: true,
+                        context: 'movies',
+                        lazy: true,
+                        cardLayout: true,
+                        showTitle: true
+                    });
+                } else if (viewStyle == 'Banner') {
+                    html = cardBuilder.getCardsHtml({
+                        items: result.Items,
+                        shape: 'banner',
+                        preferBanner: true,
+                        context: 'movies',
+                        lazy: true
+                    });
+                } else if (viewStyle == 'List') {
+                    html = listView.getListViewHtml({
+                        items: result.Items,
+                        context: 'movies',
+                        sortBy: query.SortBy
+                    });
+                } else if (viewStyle == 'PosterCard') {
+                    html = cardBuilder.getCardsHtml({
+                        items: result.Items,
+                        shape: 'auto',
+                        context: 'movies',
+                        showTitle: true,
+                        centerText: false,
+                        cardLayout: true
+                    });
+                } else {
+                    html = cardBuilder.getCardsHtml({
+                        items: result.Items,
+                        shape: 'auto',
+                        context: 'movies',
+                        centerText: true,
+                        overlayPlayButton: true,
+                        showTitle: true
+                    });
                 }
 
-                if (userSettings.libraryPageSize() > 0) {
-                    query.StartIndex = Math.max(0, query.StartIndex - query.Limit);
+                let elems = tabContent.querySelectorAll('.paging');
+
+                for (const elem of elems) {
+                    elem.innerHTML = pagingHtml;
                 }
-                reloadItems(tabContent);
-            }
 
-            window.scrollTo(0, 0);
-            let html;
-            const pagingHtml = libraryBrowser.getQueryPagingHtml({
-                startIndex: query.StartIndex,
-                limit: query.Limit,
-                totalRecordCount: result.TotalRecordCount,
-                showLimit: false,
-                updatePageSizeSetting: false,
-                addLayoutButton: false,
-                sortButton: false,
-                filterButton: false
-            });
-            const viewStyle = this.getCurrentViewStyle();
-            if (viewStyle == 'Thumb') {
-                html = cardBuilder.getCardsHtml({
-                    items: result.Items,
-                    shape: 'backdrop',
-                    preferThumb: true,
-                    context: 'movies',
-                    overlayPlayButton: true,
-                    centerText: true,
-                    showTitle: true
+                elems = tabContent.querySelectorAll('.btnNextPage');
+                for (const elem of elems) {
+                    elem.addEventListener('click', onNextPageClick);
+                }
+
+                elems = tabContent.querySelectorAll('.btnPreviousPage');
+                for (const elem of elems) {
+                    elem.addEventListener('click', onPreviousPageClick);
+                }
+
+                if (!result.Items.length) {
+                    html = '';
+
+                    html += '<div class="noItemsMessage centerMessage">';
+                    html += '<h1>' + globalize.translate('MessageNothingHere') + '</h1>';
+                    html += '<p>' + globalize.translate('MessageNoCollectionsAvailable') + '</p>';
+                    html += '</div>';
+                }
+
+                const itemsContainer = tabContent.querySelector('.itemsContainer');
+                itemsContainer.innerHTML = html;
+                imageLoader.lazyChildren(itemsContainer);
+                userSettings.saveQuerySettings(getSavedQueryKey(), query);
+
+                loadDynamicModule(() => import('../../components/autoFocuser'),
+                    '../../components/autoFocuser').then(({ default: autoFocuser }) => {
+                    autoFocuser.autoFocus(page);
                 });
-            } else if (viewStyle == 'ThumbCard') {
-                html = cardBuilder.getCardsHtml({
-                    items: result.Items,
-                    shape: 'backdrop',
-                    preferThumb: true,
-                    context: 'movies',
-                    lazy: true,
-                    cardLayout: true,
-                    showTitle: true
-                });
-            } else if (viewStyle == 'Banner') {
-                html = cardBuilder.getCardsHtml({
-                    items: result.Items,
-                    shape: 'banner',
-                    preferBanner: true,
-                    context: 'movies',
-                    lazy: true
-                });
-            } else if (viewStyle == 'List') {
-                html = listView.getListViewHtml({
-                    items: result.Items,
-                    context: 'movies',
-                    sortBy: query.SortBy
-                });
-            } else if (viewStyle == 'PosterCard') {
-                html = cardBuilder.getCardsHtml({
-                    items: result.Items,
-                    shape: 'auto',
-                    context: 'movies',
-                    showTitle: true,
-                    centerText: false,
-                    cardLayout: true
-                });
-            } else {
-                html = cardBuilder.getCardsHtml({
-                    items: result.Items,
-                    shape: 'auto',
-                    context: 'movies',
-                    centerText: true,
-                    overlayPlayButton: true,
-                    showTitle: true
-                });
+            },
+            retry: () => reloadItems(tabContent),
+            release: () => {
+                isLoading = false;
             }
-
-            let elems = tabContent.querySelectorAll('.paging');
-
-            for (const elem of elems) {
-                elem.innerHTML = pagingHtml;
-            }
-
-            elems = tabContent.querySelectorAll('.btnNextPage');
-            for (const elem of elems) {
-                elem.addEventListener('click', onNextPageClick);
-            }
-
-            elems = tabContent.querySelectorAll('.btnPreviousPage');
-            for (const elem of elems) {
-                elem.addEventListener('click', onPreviousPageClick);
-            }
-
-            if (!result.Items.length) {
-                html = '';
-
-                html += '<div class="noItemsMessage centerMessage">';
-                html += '<h1>' + globalize.translate('MessageNothingHere') + '</h1>';
-                html += '<p>' + globalize.translate('MessageNoCollectionsAvailable') + '</p>';
-                html += '</div>';
-            }
-
-            const itemsContainer = tabContent.querySelector('.itemsContainer');
-            itemsContainer.innerHTML = html;
-            imageLoader.lazyChildren(itemsContainer);
-            userSettings.saveQuerySettings(getSavedQueryKey(), query);
-            loading.hide();
-            isLoading = false;
-
-            loadDynamicModule(() => import('../../components/autoFocuser'),
-                '../../components/autoFocuser').then(({ default: autoFocuser }) => {
-                autoFocuser.autoFocus(page);
-            });
         });
     };
 

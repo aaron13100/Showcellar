@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09.
+// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09, 2026-12-11.
 import loading from '../../components/loading/loading';
 import libraryBrowser from '../../scripts/libraryBrowser';
 import imageLoader from '../../components/images/imageLoader';
@@ -12,6 +12,7 @@ import { setFilterStatus } from 'components/filterdialog/filterIndicator';
 
 import '../../elements/emby-itemscontainer/emby-itemscontainer';
 import { loadDynamicModule } from 'utils/dynamicImport';
+import { loadView } from 'components/viewLoad/viewLoad';
 
 export default function (view, params, tabContent) {
     function getPageData() {
@@ -74,97 +75,103 @@ export default function (view, params, tabContent) {
         const query = getQuery();
         setFilterStatus(page, query);
 
-        ApiClient.getItems(Dashboard.getCurrentUserId(), query).then(function (result) {
-            function onNextPageClick() {
-                if (isLoading) {
-                    return;
+        loadView({
+            view: tabContent,
+            request: ApiClient.getItems(Dashboard.getCurrentUserId(), query),
+            render: (result) => {
+                function onNextPageClick() {
+                    if (isLoading) {
+                        return;
+                    }
+
+                    if (userSettings.libraryPageSize() > 0) {
+                        query.StartIndex += query.Limit;
+                    }
+                    reloadItems(tabContent);
                 }
 
-                if (userSettings.libraryPageSize() > 0) {
-                    query.StartIndex += query.Limit;
-                }
-                reloadItems(tabContent);
-            }
+                function onPreviousPageClick() {
+                    if (isLoading) {
+                        return;
+                    }
 
-            function onPreviousPageClick() {
-                if (isLoading) {
-                    return;
+                    if (userSettings.libraryPageSize() > 0) {
+                        query.StartIndex = Math.max(0, query.StartIndex - query.Limit);
+                    }
+                    reloadItems(tabContent);
                 }
 
-                if (userSettings.libraryPageSize() > 0) {
-                    query.StartIndex = Math.max(0, query.StartIndex - query.Limit);
-                }
-                reloadItems(tabContent);
-            }
-
-            window.scrollTo(0, 0);
-            let html;
-            const pagingHtml = libraryBrowser.getQueryPagingHtml({
-                startIndex: query.StartIndex,
-                limit: query.Limit,
-                totalRecordCount: result.TotalRecordCount,
-                showLimit: false,
-                updatePageSizeSetting: false,
-                addLayoutButton: false,
-                sortButton: false,
-                filterButton: false
-            });
-            const viewStyle = self.getCurrentViewStyle();
-            const itemsContainer = tabContent.querySelector('.itemsContainer');
-            if (viewStyle == 'List') {
-                html = listView.getListViewHtml({
-                    items: result.Items,
-                    sortBy: query.SortBy,
-                    showParentTitle: true
+                window.scrollTo(0, 0);
+                let html;
+                const pagingHtml = libraryBrowser.getQueryPagingHtml({
+                    startIndex: query.StartIndex,
+                    limit: query.Limit,
+                    totalRecordCount: result.TotalRecordCount,
+                    showLimit: false,
+                    updatePageSizeSetting: false,
+                    addLayoutButton: false,
+                    sortButton: false,
+                    filterButton: false
                 });
-            } else if (viewStyle == 'PosterCard') {
-                html = cardBuilder.getCardsHtml({
-                    items: result.Items,
-                    shape: 'backdrop',
-                    showTitle: true,
-                    showParentTitle: true,
-                    scalable: true,
-                    cardLayout: true
+                const viewStyle = self.getCurrentViewStyle();
+                const itemsContainer = tabContent.querySelector('.itemsContainer');
+                if (viewStyle == 'List') {
+                    html = listView.getListViewHtml({
+                        items: result.Items,
+                        sortBy: query.SortBy,
+                        showParentTitle: true
+                    });
+                } else if (viewStyle == 'PosterCard') {
+                    html = cardBuilder.getCardsHtml({
+                        items: result.Items,
+                        shape: 'backdrop',
+                        showTitle: true,
+                        showParentTitle: true,
+                        scalable: true,
+                        cardLayout: true
+                    });
+                } else {
+                    html = cardBuilder.getCardsHtml({
+                        items: result.Items,
+                        shape: 'backdrop',
+                        showTitle: true,
+                        showParentTitle: true,
+                        overlayText: false,
+                        centerText: true,
+                        scalable: true,
+                        overlayPlayButton: true
+                    });
+                }
+                let elems;
+
+                elems = tabContent.querySelectorAll('.paging');
+                for (let i = 0, length = elems.length; i < length; i++) {
+                    elems[i].innerHTML = pagingHtml;
+                }
+
+                elems = tabContent.querySelectorAll('.btnNextPage');
+                for (let i = 0, length = elems.length; i < length; i++) {
+                    elems[i].addEventListener('click', onNextPageClick);
+                }
+
+                elems = tabContent.querySelectorAll('.btnPreviousPage');
+                for (let i = 0, length = elems.length; i < length; i++) {
+                    elems[i].addEventListener('click', onPreviousPageClick);
+                }
+
+                itemsContainer.innerHTML = html;
+                imageLoader.lazyChildren(itemsContainer);
+                userSettings.saveQuerySettings(getSavedQueryKey(), query);
+
+                loadDynamicModule(() => import('../../components/autoFocuser'),
+                    '../../components/autoFocuser').then(({ default: autoFocuser }) => {
+                    autoFocuser.autoFocus(page);
                 });
-            } else {
-                html = cardBuilder.getCardsHtml({
-                    items: result.Items,
-                    shape: 'backdrop',
-                    showTitle: true,
-                    showParentTitle: true,
-                    overlayText: false,
-                    centerText: true,
-                    scalable: true,
-                    overlayPlayButton: true
-                });
+            },
+            retry: () => reloadItems(tabContent),
+            release: () => {
+                isLoading = false;
             }
-            let elems;
-
-            elems = tabContent.querySelectorAll('.paging');
-            for (let i = 0, length = elems.length; i < length; i++) {
-                elems[i].innerHTML = pagingHtml;
-            }
-
-            elems = tabContent.querySelectorAll('.btnNextPage');
-            for (let i = 0, length = elems.length; i < length; i++) {
-                elems[i].addEventListener('click', onNextPageClick);
-            }
-
-            elems = tabContent.querySelectorAll('.btnPreviousPage');
-            for (let i = 0, length = elems.length; i < length; i++) {
-                elems[i].addEventListener('click', onPreviousPageClick);
-            }
-
-            itemsContainer.innerHTML = html;
-            imageLoader.lazyChildren(itemsContainer);
-            userSettings.saveQuerySettings(getSavedQueryKey(), query);
-            loading.hide();
-            isLoading = false;
-
-            loadDynamicModule(() => import('../../components/autoFocuser'),
-                '../../components/autoFocuser').then(({ default: autoFocuser }) => {
-                autoFocuser.autoFocus(page);
-            });
         });
     }
 

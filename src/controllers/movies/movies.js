@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09.
+// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09, 2026-12-11.
 import loading from '../../components/loading/loading';
 import * as userSettings from '../../scripts/settings/userSettings';
 import libraryBrowser from '../../scripts/libraryBrowser';
@@ -12,6 +12,7 @@ import { setFilterStatus } from 'components/filterdialog/filterIndicator';
 
 import '../../elements/emby-itemscontainer/emby-itemscontainer';
 import { loadDynamicModule } from 'utils/dynamicImport';
+import { loadView, showViewLoadError } from 'components/viewLoad/viewLoad';
 
 export default function (view, params, tabContent, options) {
     const onViewStyleChange = () => {
@@ -29,7 +30,22 @@ export default function (view, params, tabContent, options) {
     function fetchData() {
         isLoading = true;
         loading.show();
-        return ApiClient.getItems(ApiClient.getCurrentUserId(), query);
+        const request = ApiClient.getItems(ApiClient.getCurrentUserId(), query);
+        loadView({
+            view: tabContent,
+            request,
+            retry: refresh,
+            release: () => {
+                isLoading = false;
+            }
+        });
+        return request;
+    }
+
+    function refresh() {
+        itemsContainer.refreshItems().catch((error) => {
+            console.debug('[movies] the tab already shows why it did not load', error);
+        });
     }
 
     function playAll() {
@@ -49,6 +65,9 @@ export default function (view, params, tabContent, options) {
                 items: Items,
                 autoplay: true
             });
+        }).catch((error) => {
+            loading.hide();
+            return showViewLoadError(tabContent, error, shuffle);
         }).finally(() => {
             isLoading = false;
         });
@@ -65,7 +84,7 @@ export default function (view, params, tabContent, options) {
             if (userSettings.libraryPageSize() > 0) {
                 query.StartIndex += query.Limit;
             }
-            itemsContainer.refreshItems();
+            refresh();
         }
 
         function onPreviousPageClick() {
@@ -76,7 +95,7 @@ export default function (view, params, tabContent, options) {
             if (userSettings.libraryPageSize() > 0) {
                 query.StartIndex = Math.max(0, query.StartIndex - query.Limit);
             }
-            itemsContainer.refreshItems();
+            refresh();
         }
 
         window.scrollTo(0, 0);
@@ -106,9 +125,6 @@ export default function (view, params, tabContent, options) {
 
         tabContent.querySelector('.btnPlayAll')?.classList.toggle('hide', result.TotalRecordCount < 1);
         tabContent.querySelector('.btnShuffle')?.classList.toggle('hide', result.TotalRecordCount < 1);
-
-        isLoading = false;
-        loading.hide();
 
         loadDynamicModule(() => import('../../components/autoFocuser'),
             '../../components/autoFocuser').then(({ default: autoFocuser }) => {
@@ -201,7 +217,7 @@ export default function (view, params, tabContent, options) {
                     delete query.NameLessThan;
                 }
                 query.StartIndex = 0;
-                itemsContainer.refreshItems();
+                refresh();
             });
             this.alphaPicker = new AlphaPicker({
                 element: alphaPickerElement,
@@ -259,7 +275,7 @@ export default function (view, params, tabContent, options) {
                     callback: function () {
                         query.StartIndex = 0;
                         userSettings.saveQuerySettings(savedQueryKey, query);
-                        itemsContainer.refreshItems();
+                        refresh();
                     },
                     query: query,
                     button: e.target
@@ -275,7 +291,7 @@ export default function (view, params, tabContent, options) {
             userSettings.set(savedViewKey, viewStyle);
             query.StartIndex = 0;
             onViewStyleChange();
-            itemsContainer.refreshItems();
+            refresh();
         });
 
         tabElement.querySelector('.btnPlayAll').addEventListener('click', playAll);
@@ -320,7 +336,7 @@ export default function (view, params, tabContent, options) {
             Events.on(filterDialog, 'filterchange', () => {
                 query.StartIndex = 0;
                 userSettings.saveQuerySettings(savedQueryKey, query);
-                itemsContainer.refreshItems();
+                refresh();
             });
             filterDialog.show();
         });
@@ -336,7 +352,7 @@ export default function (view, params, tabContent, options) {
     };
 
     this.renderTab = () => {
-        itemsContainer.refreshItems();
+        refresh();
         this.alphaPicker?.updateControls(query);
     };
 
