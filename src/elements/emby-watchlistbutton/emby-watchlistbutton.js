@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-10-06, 2026-11-15, 2026-11-29, 2026-12-04.
+// SlopTank modification notice: added or changed by SlopTank on 2026-10-06, 2026-11-15, 2026-11-29, 2026-12-04, 2026-12-11.
 /**
  * The My List toggle for details pages and card menus.
  * The details controller supplies its item directly, including on permalink
@@ -8,7 +8,7 @@
 
 import globalize from '../../lib/globalize';
 import toast from '../../components/toast/toast';
-import { deleteErrorSuffix } from '../../scripts/deleteHelper';
+import { errorSuffix } from '../../scripts/errorSuffix';
 import { addToWatchlist, isInWatchlist, removeFromWatchlist } from '../../utils/watchlist';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 import EmbyButtonPrototype from '../emby-button/emby-button';
@@ -69,7 +69,7 @@ async function onClick(e) {
         }
         const membershipErrorLabel = wasInWatchlist ? 'ErrorRemovingFromWatchlist' : 'ErrorAddingToWatchlist';
         const errorLabel = wasInWatchlist == null ? 'Watchlist' : membershipErrorLabel;
-        toast(globalize.translate(errorLabel) + await deleteErrorSuffix(error));
+        toast(globalize.translate(errorLabel) + await errorSuffix(error));
     } finally {
         button.removeAttribute('aria-busy');
     }

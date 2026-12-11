@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-09-14, 2026-09-15, 2026-10-02, 2026-10-14, 2026-10-16, 2026-11-04, 2026-11-15.
+// SlopTank modification notice: added or changed by SlopTank on 2026-09-14, 2026-09-15, 2026-10-02, 2026-10-14, 2026-10-16, 2026-11-04, 2026-11-15, 2026-12-11.
 
 import { BaseItemKind } from '@jellyfin/sdk/lib/generated-client/models/base-item-kind';
 
@@ -7,6 +7,7 @@ import confirm from 'components/confirm/confirm';
 import { appRouter } from 'components/router/appRouter';
 import globalize from 'lib/globalize';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
+import { errorSuffix } from 'scripts/errorSuffix';
 
 function alertText(options) {
     return alert(options);
@@ -50,57 +51,6 @@ function getDeletionConfirmContent(item) {
 }
 
 /**
- * Extracts the server's real refusal reason from a delete rejection.
- *
- * The server answers a refused delete with its ProblemDetails body. Preserve
- * that actual reason instead of guessing at the cause. Pure: takes the
- * rejection, returns a suffix; the caller composes it after translated text.
- *
- * @param {Error|Response|null} err - The rejection from the api client.
- * @returns {Promise<string>} The parenthesized reason, or '' when nothing
- * usable is present.
- */
-export function deleteErrorSuffix(err) {
-    return Promise.resolve()
-        .then(function () {
-            if (err && typeof err.text === 'function') {
-                return err.text().then(function (bodyText) {
-                    try {
-                        const parsed = JSON.parse(bodyText);
-                        // ASP.NET's Unauthorized("msg") and friends answer with a
-                        // bare JSON string; it is the server's stated reason, so
-                        // treat it exactly like the plain-text branch below.
-                        if (typeof parsed === 'string' && parsed) {
-                            return ` (${parsed.slice(0, 300)})`;
-                        }
-
-                        const code = parsed && parsed.title;
-                        const detail = parsed && parsed.detail;
-                        if (code || detail) {
-                            return ` (${[code, detail].filter(Boolean).join(': ')})`;
-                        }
-                    } catch {
-                        if (bodyText) {
-                            return ` (${String(bodyText).slice(0, 300)})`;
-                        }
-                    }
-
-                    return err.status ? ` (HTTP ${err.status})` : '';
-                });
-            }
-
-            if (err && err.status) {
-                return ` (HTTP ${err.status})`;
-            }
-
-            return err && err.message ? ` (${err.message})` : '';
-        })
-        .catch(function () {
-            return '';
-        });
-}
-
-/**
  * Translation keys for the delete-failure framing, by what was being deleted.
  *
  * The legacy ErrorDeletingItem / ErrorDeletingLyrics keys still carry a
@@ -127,7 +77,7 @@ export function describeDeleteError(err, kind = 'item') {
     }
 
     const key = DELETE_FAILURE_MESSAGE_KEYS[kind];
-    return deleteErrorSuffix(err).then(function (suffix) {
+    return errorSuffix(err).then(function (suffix) {
         return globalize.translate(key) + suffix;
     });
 }

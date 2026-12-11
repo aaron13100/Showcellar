@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-02-14, 2026-02-20, 2026-03-12, 2026-07-18, 2026-07-24, 2026-07-31, 2026-08-01, 2026-09-08, 2026-09-09, 2026-09-14, 2026-09-15, 2026-09-21, 2026-09-26, 2026-10-06, 2026-11-15, 2026-12-04.
+// SlopTank modification notice: added or changed by SlopTank on 2026-02-14, 2026-02-20, 2026-03-12, 2026-07-18, 2026-07-24, 2026-07-31, 2026-08-01, 2026-09-08, 2026-09-09, 2026-09-14, 2026-09-15, 2026-09-21, 2026-09-26, 2026-10-06, 2026-11-15, 2026-12-04, 2026-12-11.
 import { BaseItemKind } from '@jellyfin/sdk/lib/generated-client/models/base-item-kind';
 import { getLibraryApi } from '@jellyfin/sdk/lib/utils/api/library-api';
 
@@ -17,7 +17,7 @@ import { appHost } from './apphost';
 import { appRouter } from './router/appRouter';
 import itemHelper, { canEditPlaylist } from './itemHelper';
 import { playbackManager } from './playback/playbackmanager';
-import { deleteErrorSuffix } from '../scripts/deleteHelper';
+import { errorSuffix } from '../scripts/errorSuffix';
 import toast from './toast/toast';
 import * as userSettings from '../scripts/settings/userSettings';
 import { loadDynamicModule } from 'utils/dynamicImport';
@@ -479,7 +479,7 @@ function executeCommand(item, id, options) {
                     addToWatchlist(apiClient, options.user.Id, itemId) :
                     removeFromWatchlist(apiClient, options.user.Id, itemId);
                 watchlistCall.then(getResolveFunction(resolve, id, true), error => {
-                    deleteErrorSuffix(error).then(suffix => {
+                    errorSuffix(error).then(suffix => {
                         toast(globalize.translate(
                             adding ? 'ErrorAddingToWatchlist' : 'ErrorRemovingFromWatchlist'
                         ) + suffix);
@@ -502,7 +502,7 @@ function executeCommand(item, id, options) {
                 }).then(getResolveFunction(resolve, id, true), error => {
                     // Reject without resolving `updated`, so the caller (shortcuts.js)
                     // never calls notifyRefreshNeeded and the card stays on the rail.
-                    deleteErrorSuffix(error).then(suffix => {
+                    errorSuffix(error).then(suffix => {
                         toast(globalize.translate('ErrorClearingWatchProgress') + suffix);
                     });
                     reject(error);
