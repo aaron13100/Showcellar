@@ -1,9 +1,11 @@
+// SlopTank modification notice: added or changed by SlopTank on 2026-12-11.
 import dialogHelper from '../dialogHelper/dialogHelper';
 import globalize from '../../lib/globalize';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 import layoutManager from '../layoutManager';
 import mediaInfo from '../mediainfo/mediainfo';
 import loading from '../loading/loading';
+import { loadView } from '../viewLoad/viewLoad';
 import scrollHelper from '../../scripts/scrollHelper';
 import datetime from '../../scripts/datetime';
 import imageLoader from '../images/imageLoader';
@@ -112,11 +114,11 @@ function reload(context, programId, serverId, refreshRecordingStateOnly) {
     const promise1 = apiClient.getNewLiveTvTimerDefaults({ programId: programId });
     const promise2 = apiClient.getLiveTvProgram(programId, apiClient.getCurrentUserId());
 
-    Promise.all([promise1, promise2]).then(function (responses) {
-        const defaults = responses[0];
-        const program = responses[1];
-
-        renderRecording(context, defaults, program, apiClient, refreshRecordingStateOnly);
+    loadView({
+        view: context.querySelector('.formDialogContent'),
+        request: Promise.all([promise1, promise2]),
+        render: ([defaults, program]) => renderRecording(context, defaults, program, apiClient, refreshRecordingStateOnly),
+        retry: () => reload(context, programId, serverId, refreshRecordingStateOnly)
     });
 }
 

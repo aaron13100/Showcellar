@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09.
+// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09, 2026-12-11.
 import { AppFeature } from 'constants/appFeature';
 import dialogHelper from '../dialogHelper/dialogHelper';
 import loading from '../loading/loading';
@@ -20,6 +20,8 @@ import alert from '../alert';
 import confirm from '../confirm/confirm';
 import template from './imageeditor.template.html';
 import { loadDynamicModule } from 'utils/dynamicImport';
+import { showOpenError } from '../actionFailure/actionFailure';
+import { loadView } from '../viewLoad/viewLoad';
 
 const enableFocusTransform = !browser.slow && !browser.edge;
 
@@ -33,17 +35,14 @@ function getBaseRemoteOptions() {
 function reload(page, item, focusContext) {
     loading.show();
 
-    let apiClient;
+    const apiClient = ServerConnections.getApiClient((item || currentItem).ServerId);
 
-    if (item) {
-        apiClient = ServerConnections.getApiClient(item.ServerId);
-        reloadItem(page, item, apiClient, focusContext);
-    } else {
-        apiClient = ServerConnections.getApiClient(currentItem.ServerId);
-        apiClient.getItem(apiClient.getCurrentUserId(), currentItem.Id).then(function (itemToReload) {
-            reloadItem(page, itemToReload, apiClient, focusContext);
-        });
-    }
+    loadView({
+        view: page.querySelector('.formDialogContent'),
+        request: item || apiClient.getItem(apiClient.getCurrentUserId(), currentItem.Id),
+        render: itemToReload => reloadItem(page, itemToReload, apiClient, focusContext),
+        retry: () => reload(page, item, focusContext)
+    });
 }
 
 function addListeners(container, className, eventName, fn) {
@@ -58,7 +57,7 @@ function addListeners(container, className, eventName, fn) {
 function reloadItem(page, item, apiClient, focusContext) {
     currentItem = item;
 
-    apiClient.getRemoteImageProviders(getBaseRemoteOptions()).then(function (providers) {
+    return apiClient.getRemoteImageProviders(getBaseRemoteOptions()).then(function (providers) {
         const btnBrowseAllImages = page.querySelectorAll('.btnBrowseAllImages');
         for (let i = 0, length = btnBrowseAllImages.length; i < length; i++) {
             if (providers.length) {
@@ -68,10 +67,9 @@ function reloadItem(page, item, apiClient, focusContext) {
             }
         }
 
-        apiClient.getItemImageInfos(currentItem.Id).then(function (imageInfos) {
+        return apiClient.getItemImageInfos(currentItem.Id).then(function (imageInfos) {
             renderStandardImages(page, apiClient, item, imageInfos, providers);
             renderBackdrops(page, apiClient, item, imageInfos, providers);
-            loading.hide();
 
             if (layoutManager.tv) {
                 focusManager.autoFocus((focusContext || page));
@@ -455,6 +453,9 @@ function showEditor(options, resolve, reject) {
         dlg.querySelector('.btnCancel').addEventListener('click', function () {
             dialogHelper.close(dlg);
         });
+    }, function (error) {
+        showOpenError(error);
+        reject();
     });
 }
 

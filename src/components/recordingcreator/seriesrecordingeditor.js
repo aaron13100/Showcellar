@@ -1,9 +1,11 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09.
+// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09, 2026-12-11.
 import dialogHelper from '../dialogHelper/dialogHelper';
 import globalize from '../../lib/globalize';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 import layoutManager from '../layoutManager';
 import loading from '../loading/loading';
+import { showActionError } from '../actionFailure/actionFailure';
+import { loadView } from '../viewLoad/viewLoad';
 import scrollHelper from '../../scripts/scrollHelper';
 import datetime from '../../scripts/datetime';
 
@@ -78,8 +80,8 @@ function onSubmit(e) {
         item.SkipEpisodesInLibrary = form.querySelector('.chkSkipEpisodesInLibrary').checked;
         item.KeepUpTo = form.querySelector('.selectKeepUpTo').value;
 
-        apiClient.updateLiveTvSeriesTimer(item);
-    });
+        return apiClient.updateLiveTvSeriesTimer(item);
+    }).catch(showActionError);
 
     e.preventDefault();
 
@@ -111,9 +113,13 @@ function reload(context, id) {
     if (typeof id === 'string') {
         currentItemId = id;
 
-        apiClient.getLiveTvSeriesTimer(id).then(function (result) {
-            renderTimer(context, result);
-            loading.hide();
+        const form = context.querySelector('form');
+        loadView({
+            view: form.parentElement,
+            form,
+            request: apiClient.getLiveTvSeriesTimer(id),
+            render: result => renderTimer(context, result),
+            retry: () => reload(context, id)
         });
     } else if (id) {
         currentItemId = id.Id;
@@ -227,7 +233,8 @@ function showEditor(itemId, serverId, options) {
         currentDialog = dlg;
 
         dlg.addEventListener('closing', function () {
-            if (!recordingDeleted) {
+            // A form that could not load holds blanks, not this series' settings.
+            if (!recordingDeleted && !this.querySelector('form[hidden]')) {
                 this.querySelector('.btnSubmit').click();
             }
         });

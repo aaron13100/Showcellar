@@ -1,10 +1,12 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09.
+// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09, 2026-12-11.
 
 import dialogHelper from '../dialogHelper/dialogHelper';
 import globalize from '../../lib/globalize';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 import layoutManager from '../layoutManager';
 import loading from '../loading/loading';
+import { showActionError } from '../actionFailure/actionFailure';
+import { loadView } from '../viewLoad/viewLoad';
 import scrollHelper from '../../scripts/scrollHelper';
 
 import '../../styles/scrollstyles.scss';
@@ -52,8 +54,8 @@ function onSubmit(e) {
     apiClient.getLiveTvTimer(currentItemId).then(function (item) {
         item.PrePaddingSeconds = form.querySelector('#txtPrePaddingMinutes').value * 60;
         item.PostPaddingSeconds = form.querySelector('#txtPostPaddingMinutes').value * 60;
-        apiClient.updateLiveTvTimer(item).then(currentResolve);
-    });
+        return apiClient.updateLiveTvTimer(item).then(currentResolve);
+    }).catch(showActionError);
 
     e.preventDefault();
 
@@ -82,9 +84,12 @@ function reload(context, id) {
     currentItemId = id;
 
     const apiClient = ServerConnections.getApiClient(currentServerId);
-    apiClient.getLiveTvTimer(id).then(function (result) {
-        renderTimer(context, result);
-        loading.hide();
+    loadView({
+        view: context.querySelector('.formDialogContent'),
+        form: context.querySelector('form'),
+        request: apiClient.getLiveTvTimer(id),
+        render: result => renderTimer(context, result),
+        retry: () => reload(context, id)
     });
 }
 
@@ -128,7 +133,8 @@ function showEditor(itemId, serverId, options) {
         currentDialog = dlg;
 
         dlg.addEventListener('closing', function () {
-            if (!recordingDeleted) {
+            // A form that could not load holds blanks, not this recording's settings.
+            if (!recordingDeleted && !dlg.querySelector('form[hidden]')) {
                 dlg.querySelector('.btnSubmit').click();
             }
         });

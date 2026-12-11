@@ -1,6 +1,8 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09.
+// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09, 2026-12-11.
 import 'jquery';
 import loading from '../loading/loading';
+import { showActionError } from '../actionFailure/actionFailure';
+import { loadView } from '../viewLoad/viewLoad';
 import globalize from '../../lib/globalize';
 import '../../elements/emby-checkbox/emby-checkbox';
 import '../../elements/emby-input/emby-input';
@@ -87,8 +89,15 @@ export default function (page, providerId, options) {
 
     function reload() {
         loading.show();
-        ApiClient.getNamedConfiguration('livetv').then(function (config) {
-            getListingProvider(config, providerId).then(function (info) {
+        const form = page.querySelector('.xmltvForm');
+        return loadView({
+            view: form.parentElement,
+            form,
+            request: ApiClient.getNamedConfiguration('livetv').then(function (config) {
+                return getListingProvider(config, providerId).then(info => ({ config, info }));
+            }),
+            retry: reload,
+            render: function ({ config, info }) {
                 page.querySelector('.txtPath').value = info.Path || '';
                 page.querySelector('.txtKids').value = (info.KidsCategories || []).join('|');
                 page.querySelector('.txtNews').value = (info.NewsCategories || []).join('|');
@@ -105,8 +114,7 @@ export default function (page, providerId, options) {
                 }
 
                 refreshTunerDevices(page, info, config.TunerHosts);
-                loading.hide();
-            });
+            }
         });
     }
 
@@ -141,7 +149,7 @@ export default function (page, providerId, options) {
             }).map(function (tuner) {
                 return tuner.getAttribute('data-id');
             });
-            ApiClient.ajax({
+            return ApiClient.ajax({
                 type: 'POST',
                 url: ApiClient.getUrl('LiveTv/ListingProviders', {
                     ValidateListings: true
@@ -156,13 +164,8 @@ export default function (page, providerId, options) {
                 }
 
                 Events.trigger(self, 'submitted');
-            }, function () {
-                loading.hide();
-                Dashboard.alert({
-                    message: globalize.translate('ErrorAddingXmlTvFile')
-                });
             });
-        });
+        }).catch(error => showActionError(error, { messageKey: 'ErrorAddingXmlTvFile' }));
     }
 
     const self = this;
@@ -194,6 +197,6 @@ export default function (page, providerId, options) {
                 page.querySelector('.selectTunersSection').classList.remove('hide');
             }
         });
-        reload();
+        return reload();
     };
 }

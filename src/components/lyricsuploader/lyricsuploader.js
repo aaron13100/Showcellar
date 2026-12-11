@@ -1,3 +1,4 @@
+// SlopTank modification notice: added or changed by SlopTank on 2026-12-11.
 import escapeHtml from 'escape-html';
 
 import { getLyricsApi } from '@jellyfin/sdk/lib/utils/api/lyrics-api';
@@ -5,6 +6,7 @@ import { toApi } from 'utils/jellyfin-apiclient/compat';
 import dialogHelper from '../../components/dialogHelper/dialogHelper';
 import dom from '../../utils/dom';
 import loading from '../../components/loading/loading';
+import { showActionError } from '../actionFailure/actionFailure';
 import scrollHelper from '../../scripts/scrollHelper';
 import layoutManager from '../layoutManager';
 import globalize from 'lib/globalize';
@@ -92,16 +94,18 @@ async function onSubmit(e) {
 
     const api = toApi(ServerConnections.getApiClient(currentServerId));
     const lyricsApi = getLyricsApi(api);
-    const data = await readFileAsText(file);
-
-    lyricsApi.uploadLyrics({
-        itemId: currentItemId, fileName: file.name, body: data
-    }).then(function () {
+    try {
+        const data = await readFileAsText(file);
+        await lyricsApi.uploadLyrics({
+            itemId: currentItemId, fileName: file.name, body: data
+        });
         dlg.querySelector('#uploadLyrics').value = '';
         loading.hide();
         hasChanges = true;
         dialogHelper.close(dlg);
-    });
+    } catch (error) {
+        showActionError(error);
+    }
 }
 
 function initEditor(page) {

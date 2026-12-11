@@ -1,4 +1,4 @@
-
+// SlopTank modification notice: added or changed by SlopTank on 2026-12-11.
 /**
  * Module for display media info.
  * @module components/itemMediaInfo/itemMediaInfo
@@ -11,6 +11,7 @@ import itemHelper from 'components/itemHelper';
 import layoutManager from 'components/layoutManager';
 import loading from 'components/loading/loading';
 import toast from 'components/toast/toast';
+import { showOpenError } from 'components/actionFailure/actionFailure';
 import globalize from 'lib/globalize';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 import { copy } from 'scripts/clipboard';
@@ -250,8 +251,11 @@ function loadMediaInfo(itemId, serverId) {
         });
         apiClient.getCurrentUser().then(user => {
             setMediaInfo(user, dlg, item);
-        });
+        }).catch(showOpenError);
         loading.hide();
+    }, error => {
+        showOpenError(error);
+        return Promise.reject(error);
     });
 }
 

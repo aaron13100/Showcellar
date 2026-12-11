@@ -1,5 +1,7 @@
+// SlopTank modification notice: added or changed by SlopTank on 2026-12-11.
 import escapeHtml from 'escape-html';
 import loading from '../loading/loading';
+import { showOpenError } from '../actionFailure/actionFailure';
 import dialogHelper from '../dialogHelper/dialogHelper';
 import dom from '../../utils/dom';
 import globalize from '../../lib/globalize';
@@ -51,12 +53,12 @@ function refreshDirectoryBrowser(page, path, fileOptions, updatePathOnError) {
 
             page.querySelector('.results').innerHTML = html;
             loading.hide();
-        }, () => {
+        }, error => {
             if (updatePathOnError) {
                 page.querySelector('#txtDirectoryPickerPath').value = '';
                 page.querySelector('.results').innerHTML = '';
-                loading.hide();
             }
+            showOpenError(error);
         }
     );
 }

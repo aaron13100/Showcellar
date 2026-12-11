@@ -1,5 +1,8 @@
+// SlopTank modification notice: added or changed by SlopTank on 2026-12-11.
 import 'jquery';
 import loading from '../loading/loading';
+import { showActionError } from '../actionFailure/actionFailure';
+import { loadView } from '../viewLoad/viewLoad';
 import globalize from '../../lib/globalize';
 import '../../elements/emby-checkbox/emby-checkbox';
 import '../../elements/emby-input/emby-input';
@@ -52,37 +55,44 @@ function refreshTunerDevices(page, providerInfo, devices) {
 export default function (page, providerId, options) {
     function reload() {
         loading.show();
-        ApiClient.getNamedConfiguration('livetv').then(function (config) {
-            const info = config.ListingProviders.filter(function (i) {
-                return i.Id === providerId;
-            })[0] || {};
-            listingsId = info.ListingsId;
-            page.querySelector('#selectListing').value = info.ListingsId || '';
-            page.querySelector('.txtUser').value = info.Username || '';
-            page.querySelector('.txtPass').value = '';
-            page.querySelector('.txtZipCode').value = info.ZipCode || '';
-
-            if (info.Username && info.Password) {
-                page.querySelector('.listingsSection').classList.remove('hide');
-            } else {
-                page.querySelector('.listingsSection').classList.add('hide');
-            }
-
-            page.querySelector('.chkAllTuners').checked = info.EnableAllTuners;
-
-            if (info.EnableAllTuners) {
-                page.querySelector('.selectTunersSection').classList.add('hide');
-            } else {
-                page.querySelector('.selectTunersSection').classList.remove('hide');
-            }
-
-            setCountry(info);
-            refreshTunerDevices(page, info, config.TunerHosts);
+        return loadView({
+            view: page.querySelector('.formLogin').parentElement,
+            request: ApiClient.getNamedConfiguration('livetv'),
+            retry: reload,
+            render: renderProvider
         });
     }
 
+    function renderProvider(config) {
+        const info = config.ListingProviders.filter(function (i) {
+            return i.Id === providerId;
+        })[0] || {};
+        listingsId = info.ListingsId;
+        page.querySelector('#selectListing').value = info.ListingsId || '';
+        page.querySelector('.txtUser').value = info.Username || '';
+        page.querySelector('.txtPass').value = '';
+        page.querySelector('.txtZipCode').value = info.ZipCode || '';
+
+        if (info.Username && info.Password) {
+            page.querySelector('.listingsSection').classList.remove('hide');
+        } else {
+            page.querySelector('.listingsSection').classList.add('hide');
+        }
+
+        page.querySelector('.chkAllTuners').checked = info.EnableAllTuners;
+
+        if (info.EnableAllTuners) {
+            page.querySelector('.selectTunersSection').classList.add('hide');
+        } else {
+            page.querySelector('.selectTunersSection').classList.remove('hide');
+        }
+
+        refreshTunerDevices(page, info, config.TunerHosts);
+        return setCountry(info);
+    }
+
     function setCountry(info) {
-        ApiClient.getJSON(ApiClient.getUrl('LiveTv/ListingProviders/SchedulesDirect/Countries')).then(function (result) {
+        return ApiClient.getJSON(ApiClient.getUrl('LiveTv/ListingProviders/SchedulesDirect/Countries')).then(function (result) {
             let i;
             let length;
             const countryList = [];
@@ -115,12 +125,7 @@ export default function (page, providerId, options) {
                 return '<option value="' + c.value + '">' + c.name + '</option>';
             }).join('')).val(info.Country || '');
             page.querySelector('.txtZipCode').dispatchEvent(new Event('change'));
-        }, function () { // ApiClient.getJSON() error handler
-            Dashboard.alert({
-                message: globalize.translate('ErrorGettingTvLineups')
-            });
         });
-        loading.hide();
     }
 
     function submitLoginForm() {
@@ -149,11 +154,7 @@ export default function (page, providerId, options) {
             Dashboard.processServerConfigurationUpdateResult();
             providerId = result.Id;
             reload();
-        }, function () {
-            Dashboard.alert({
-                message: globalize.translate('ErrorSavingTvProvider')
-            });
-        });
+        }).catch(error => showActionError(error, { messageKey: 'ErrorSavingTvProvider' }));
     }
 
     function submitListingsForm() {
@@ -181,7 +182,7 @@ export default function (page, providerId, options) {
             }).map(function (i) {
                 return i.getAttribute('data-id');
             });
-            ApiClient.ajax({
+            return ApiClient.ajax({
                 type: 'POST',
                 url: ApiClient.getUrl('LiveTv/ListingProviders', {
                     ValidateListings: true
@@ -196,13 +197,8 @@ export default function (page, providerId, options) {
                 }
 
                 Events.trigger(self, 'submitted');
-            }, function () {
-                loading.hide();
-                Dashboard.alert({
-                    message: globalize.translate('ErrorAddingListingsToSchedulesDirect')
-                });
             });
-        });
+        }).catch(error => showActionError(error, { messageKey: 'ErrorAddingListingsToSchedulesDirect' }));
     }
 
     function refreshListings(value) {
@@ -230,12 +226,9 @@ export default function (page, providerId, options) {
             }
 
             loading.hide();
-        }, function () {
-            Dashboard.alert({
-                message: globalize.translate('ErrorGettingTvLineups')
-            });
+        }, function (error) {
             refreshListings('');
-            loading.hide();
+            showActionError(error, { messageKey: 'ErrorGettingTvLineups' });
         });
     }
 
@@ -278,6 +271,6 @@ export default function (page, providerId, options) {
             }
         });
         $('.createAccountHelp', page).html(globalize.translate('MessageCreateAccountAt', '<a is="emby-linkbutton" class="button-link" href="http://www.schedulesdirect.org" target="_blank">http://www.schedulesdirect.org</a>'));
-        reload();
+        return reload();
     };
 }

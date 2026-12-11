@@ -1,7 +1,10 @@
+// SlopTank modification notice: added or changed by SlopTank on 2026-12-11.
 import escapeHtml from 'escape-html';
 import dom from '../../utils/dom';
 import dialogHelper from '../dialogHelper/dialogHelper';
 import loading from '../loading/loading';
+import { showActionError } from '../actionFailure/actionFailure';
+import { loadView } from '../viewLoad/viewLoad';
 import globalize from '../../lib/globalize';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 import actionsheet from '../actionSheet/actionSheet';
@@ -32,7 +35,7 @@ export default class ChannelMapper {
                 button.setAttribute('data-providerid', mapping.ProviderChannelId);
                 listItem.querySelector('.secondary').innerText = getMappingSecondaryName(mapping, currentMappingOptions.ProviderName);
                 loading.hide();
-            });
+            }).catch(showActionError);
         }
 
         function onChannelsElementClick(e) {
@@ -106,13 +109,18 @@ export default class ChannelMapper {
         }
 
         function initEditor(dlg, initOptions) {
-            getChannelMappingOptions(initOptions.serverId, initOptions.providerId).then(result => {
-                currentMappingOptions = result;
-                const channelsElement = dlg.querySelector('.channels');
-                channelsElement.innerHTML = result.TunerChannels.map(channel => {
-                    return getTunerChannelHtml(channel, result.ProviderName);
-                }).join('');
-                channelsElement.addEventListener('click', onChannelsElementClick);
+            loadView({
+                view: dlg.querySelector('.formDialogContent'),
+                request: getChannelMappingOptions(initOptions.serverId, initOptions.providerId),
+                retry: () => initEditor(dlg, initOptions),
+                render: result => {
+                    currentMappingOptions = result;
+                    const channelsElement = dlg.querySelector('.channels');
+                    channelsElement.innerHTML = result.TunerChannels.map(channel => {
+                        return getTunerChannelHtml(channel, result.ProviderName);
+                    }).join('');
+                    channelsElement.addEventListener('click', onChannelsElementClick);
+                }
             });
         }
 

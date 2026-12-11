@@ -1,8 +1,10 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09.
+// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09, 2026-12-11.
 import escapeHtml from 'escape-html';
 import dom from '../../utils/dom';
 import dialogHelper from '../dialogHelper/dialogHelper';
 import loading from '../loading/loading';
+import { showActionError } from '../actionFailure/actionFailure';
+import { loadView } from '../viewLoad/viewLoad';
 import layoutManager from '../layoutManager';
 import { appRouter } from '../router/appRouter';
 import globalize from '../../lib/globalize';
@@ -60,7 +62,7 @@ function createCollection(apiClient, dlg) {
         dlg.submitted = true;
         dialogHelper.close(dlg);
         redirectToCollection(apiClient, id);
-    });
+    }).catch(showActionError);
 }
 
 function redirectToCollection(apiClient, id) {
@@ -84,7 +86,7 @@ function addToCollection(apiClient, dlg, id) {
         dialogHelper.close(dlg);
 
         toast(globalize.translate('MessageItemsAdded'));
-    });
+    }).catch(showActionError);
 }
 
 function triggerChange(select) {
@@ -107,20 +109,24 @@ function populateCollections(panel) {
     };
 
     const apiClient = ServerConnections.getApiClient(currentServerId);
-    apiClient.getItems(apiClient.getCurrentUserId(), options).then(result => {
-        let html = '';
+    loadView({
+        view: panel.querySelector('.formDialogContent'),
+        form: panel.querySelector('.newCollectionForm'),
+        request: apiClient.getItems(apiClient.getCurrentUserId(), options),
+        retry: () => populateCollections(panel),
+        render: result => {
+            let html = '';
 
-        html += `<option value="">${globalize.translate('OptionNew')}</option>`;
+            html += `<option value="">${globalize.translate('OptionNew')}</option>`;
 
-        html += result.Items.map(i => {
-            return `<option value="${i.Id}">${escapeHtml(i.Name)}</option>`;
-        });
+            html += result.Items.map(i => {
+                return `<option value="${i.Id}">${escapeHtml(i.Name)}</option>`;
+            });
 
-        select.innerHTML = html;
-        select.value = '';
-        triggerChange(select);
-
-        loading.hide();
+            select.innerHTML = html;
+            select.value = '';
+            triggerChange(select);
+        }
     });
 }
 

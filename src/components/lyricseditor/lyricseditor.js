@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09.
+// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09, 2026-12-11.
 import escapeHtml from 'escape-html';
 
 import { getLyricsApi } from '@jellyfin/sdk/lib/utils/api/lyrics-api';
@@ -23,6 +23,8 @@ import template from './lyricseditor.template.html';
 import templatePreview from './lyricspreview.template.html';
 import { deleteLyrics } from '../../scripts/deleteHelper';
 import { loadDynamicModule } from 'utils/dynamicImport';
+import { showActionError, showOpenError } from '../actionFailure/actionFailure';
+import { loadView } from '../viewLoad/viewLoad';
 
 let currentItem;
 let hasChanges;
@@ -39,7 +41,7 @@ function downloadRemoteLyrics(context, id) {
         toast(globalize.translate('MessageDownloadQueued'));
 
         focusManager.autoFocus(context);
-    });
+    }).catch(showActionError);
 }
 
 function getLyricsText(lyricsObject) {
@@ -136,7 +138,7 @@ function searchForLyrics(context) {
         itemId: currentItem.Id
     }).then(function (results) {
         renderSearchResults(context, results.data);
-    });
+    }).catch(showActionError);
 }
 
 function reload(context, apiClient, itemId) {
@@ -164,7 +166,12 @@ function reload(context, apiClient, itemId) {
     }
 
     if (typeof itemId === 'string') {
-        apiClient.getItem(apiClient.getCurrentUserId(), itemId).then(onGetItem);
+        loadView({
+            view: context,
+            request: apiClient.getItem(apiClient.getCurrentUserId(), itemId),
+            render: onGetItem,
+            retry: () => reload(context, apiClient, itemId)
+        });
     } else {
         onGetItem(itemId);
     }
@@ -384,6 +391,9 @@ function showEditorInternal(itemId, serverId) {
 
             reload(editorContent, apiClient, item);
         });
+    }, function (error) {
+        showOpenError(error);
+        return Promise.reject(error);
     });
 }
 

@@ -1,8 +1,10 @@
+// SlopTank modification notice: added or changed by SlopTank on 2026-12-11.
 import dialogHelper from './dialogHelper/dialogHelper';
 import dom from '../utils/dom';
 import layoutManager from './layoutManager';
 import globalize from '../lib/globalize';
 import loading from './loading/loading';
+import { loadView } from './viewLoad/viewLoad';
 import browser from '../scripts/browser';
 import focusManager from './focusManager';
 import scrollHelper from '../scripts/scrollHelper';
@@ -110,13 +112,17 @@ function renderDevices(view, devices) {
 function discoverDevices(view) {
     loading.show();
     view.querySelector('.loadingContent').classList.remove('hide');
-    return ApiClient.getJSON(ApiClient.getUrl('LiveTv/Tuners/Discover', {
-        NewDevicesOnly: true
-    })).then(function (devices) {
-        currentDevices = devices;
-        renderDevices(view, devices);
-        view.querySelector('.loadingContent').classList.add('hide');
-        loading.hide();
+    return loadView({
+        view: view.querySelector('.formDialogContent'),
+        request: ApiClient.getJSON(ApiClient.getUrl('LiveTv/Tuners/Discover', {
+            NewDevicesOnly: true
+        })),
+        render: function (devices) {
+            currentDevices = devices;
+            renderDevices(view, devices);
+        },
+        retry: () => discoverDevices(view),
+        release: () => view.querySelector('.loadingContent').classList.add('hide')
     });
 }
 

@@ -1,14 +1,25 @@
+// SlopTank modification notice: added or changed by SlopTank on 2026-12-11.
 import globalize from 'lib/globalize';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 import loading from '../loading/loading';
+import { showActionError } from '../actionFailure/actionFailure';
 import toast from '../toast/toast';
 import confirm from '../confirm/confirm';
 import dialog from '../dialog/dialog';
 
+/**
+ * Says why a recording change failed, then passes the failure on so that the
+ * caller's success steps do not run.
+ */
+function reportFailure(error) {
+    showActionError(error);
+    return Promise.reject(error);
+}
+
 function changeRecordingToSeries(apiClient, timerId, programId, confirmTimerCancellation) {
     loading.show();
 
-    return apiClient.getItem(apiClient.getCurrentUserId(), programId).then(function (item) {
+    return apiClient.getItem(apiClient.getCurrentUserId(), programId).catch(reportFailure).then(function (item) {
         if (item.IsSeries) {
             // create series
             return apiClient.getNewLiveTvTimerDefaults({ programId: programId }).then(function (timerDefaults) {
@@ -16,14 +27,14 @@ function changeRecordingToSeries(apiClient, timerId, programId, confirmTimerCanc
                     loading.hide();
                     toast(globalize.translate('SeriesRecordingScheduled'));
                 });
-            });
+            }).catch(reportFailure);
         } else {
             // cancel
             if (confirmTimerCancellation) {
                 return cancelTimerWithConfirmation(timerId, apiClient.serverId());
             }
 
-            return cancelTimer(apiClient.serverId(), timerId, true);
+            return cancelTimer(apiClient, timerId, true);
         }
     });
 }
@@ -59,14 +70,17 @@ function cancelSeriesTimerWithConfirmation(timerId, serverId) {
             loading.show();
 
             const apiClient = ServerConnections.getApiClient(serverId);
-            apiClient.cancelLiveTvSeriesTimer(timerId).then(function () {
-                toast(globalize.translate('SeriesCancelled'));
-
-                loading.hide();
-                resolve();
-            }, reject);
+            cancelSeriesTimer(apiClient, timerId).then(resolve, reject);
         }, reject);
     });
+}
+
+function cancelSeriesTimer(apiClient, timerId) {
+    loading.show();
+    return apiClient.cancelLiveTvSeriesTimer(timerId).then(function () {
+        toast(globalize.translate('SeriesCancelled'));
+        loading.hide();
+    }, reportFailure);
 }
 
 function cancelTimer(apiClient, timerId, hideLoading) {
@@ -76,7 +90,7 @@ function cancelTimer(apiClient, timerId, hideLoading) {
             loading.hide();
             toast(globalize.translate('RecordingCancelled'));
         }
-    });
+    }, reportFailure);
 }
 
 function createRecording(apiClient, programId, isSeries) {
@@ -90,7 +104,7 @@ function createRecording(apiClient, programId, isSeries) {
             loading.hide();
             toast(globalize.translate('RecordingScheduled'));
         });
-    });
+    }).catch(reportFailure);
 }
 
 function showMultiCancellationPrompt(serverId, programId, timerId, timerStatus, seriesTimerId) {
@@ -134,13 +148,7 @@ function showMultiCancellationPrompt(serverId, programId, timerId, timerStatus, 
 
                 cancelTimer(apiClient, timerId, true).then(resolve, reject);
             } else if (result === 'cancelseriestimer') {
-                loading.show();
-
-                apiClient.cancelLiveTvSeriesTimer(seriesTimerId).then(function () {
-                    toast(globalize.translate('SeriesCancelled'));
-                    loading.hide();
-                    resolve();
-                }, reject);
+                cancelSeriesTimer(apiClient, seriesTimerId).then(resolve, reject);
             } else {
                 resolve();
             }

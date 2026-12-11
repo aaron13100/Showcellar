@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09, 2026-09-23, 2026-11-15, 2026-12-08, 2026-12-10.
+// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09, 2026-09-23, 2026-11-15, 2026-12-08, 2026-12-10, 2026-12-11.
 import escapeHtml from 'escape-html';
 import dom from '../../utils/dom';
 import layoutManager from '../layoutManager';
@@ -26,6 +26,7 @@ import { BaseItemKind } from '@jellyfin/sdk/lib/generated-client/models/base-ite
 import { SeriesStatus } from '@jellyfin/sdk/lib/generated-client/models/series-status';
 import { loadDynamicModule } from 'utils/dynamicImport';
 import { getListValues, readItemFromForm, submitUpdatedItem } from './metadataFormSubmission';
+import { loadView } from '../viewLoad/viewLoad';
 
 let currentContext;
 let metadataEditorInfo;
@@ -892,21 +893,16 @@ function fillMetadataSettings(context, item, lockedFields) {
 function reload(context, itemId, serverId) {
     loading.show();
 
-    Promise.all([getItem(itemId, serverId), getEditorConfig(itemId, serverId)]).then(function (responses) {
-        const item = responses[0];
-        metadataEditorInfo = responses[1];
-
+    function render([item, editorInfo]) {
+        metadataEditorInfo = editorInfo;
         currentItem = item;
-
-        const languages = metadataEditorInfo.Cultures;
-        const countries = metadataEditorInfo.Countries;
 
         renderContentTypeOptions(context, metadataEditorInfo);
 
         loadExternalIds(context, item, metadataEditorInfo.ExternalIdInfos);
 
-        populateLanguages(context.querySelector('#selectLanguage'), languages);
-        populateCountries(context.querySelector('#selectCountry'), countries);
+        populateLanguages(context.querySelector('#selectLanguage'), metadataEditorInfo.Cultures);
+        populateCountries(context.querySelector('#selectCountry'), metadataEditorInfo.Countries);
 
         setFieldVisibilities(context, item);
         fillItemInfo(context, item, metadataEditorInfo.ParentalRatingOptions);
@@ -916,9 +912,11 @@ function reload(context, itemId, serverId) {
         } else {
             hideElement('#fldTagline', context);
         }
+    }
 
-        loading.hide();
-    });
+    const request = Promise.all([getItem(itemId, serverId), getEditorConfig(itemId, serverId)]);
+    const view = context.querySelector('.formDialogContent');
+    loadView({ view, request, render, form: view.querySelector('form'), retry: () => reload(context, itemId, serverId) });
 }
 
 function centerFocus(elem, horiz, on) {

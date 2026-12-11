@@ -1,4 +1,4 @@
-
+// SlopTank modification notice: added or changed by SlopTank on 2026-12-11.
 /**
  * Module for itemidentifier media item.
  * @module components/itemidentifier/itemidentifier
@@ -7,6 +7,7 @@
 import escapeHtml from 'escape-html';
 import dialogHelper from '../dialogHelper/dialogHelper';
 import loading from '../loading/loading';
+import { showActionError, showOpenError } from '../actionFailure/actionFailure';
 import globalize from '../../lib/globalize';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 import scrollHelper from '../../scripts/scrollHelper';
@@ -99,7 +100,7 @@ function searchForIdentificationResults(page) {
     }).then(results => {
         loading.hide();
         showIdentificationSearchResults(page, results);
-    });
+    }).catch(showActionError);
 }
 
 function showIdentificationSearchResults(page, results) {
@@ -275,11 +276,7 @@ function submitIdentficationResult(page) {
         loading.hide();
 
         dialogHelper.close(page);
-    }, () => {
-        loading.hide();
-
-        dialogHelper.close(page);
-    });
+    }).catch(showActionError);
 }
 
 function showIdentificationForm(page, item) {
@@ -320,7 +317,7 @@ function showIdentificationForm(page, item) {
         page.querySelector('.identifyProviderIds').innerHTML = html;
 
         page.querySelector('.formDialogHeaderTitle').innerHTML = globalize.translate('Identify');
-    });
+    }).catch(showOpenError);
 }
 
 function showEditor(itemId) {
@@ -389,6 +386,9 @@ function showEditor(itemId) {
 
         showIdentificationForm(dlg, item);
         loading.hide();
+    }, error => {
+        showOpenError(error);
+        currentReject(error);
     });
 }
 

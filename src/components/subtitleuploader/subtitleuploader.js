@@ -1,3 +1,4 @@
+// SlopTank modification notice: added or changed by SlopTank on 2026-12-11.
 import escapeHtml from 'escape-html';
 
 import { getSubtitleApi } from '@jellyfin/sdk/lib/utils/api/subtitle-api';
@@ -5,6 +6,7 @@ import { toApi } from 'utils/jellyfin-apiclient/compat';
 import dialogHelper from '../../components/dialogHelper/dialogHelper';
 import dom from '../../utils/dom';
 import loading from '../../components/loading/loading';
+import { showActionError } from '../actionFailure/actionFailure';
 import scrollHelper from '../../scripts/scrollHelper';
 import layoutManager from '../layoutManager';
 import globalize from '../../lib/globalize';
@@ -98,18 +100,21 @@ async function onSubmit(e) {
 
     const subtitleApi = getSubtitleApi(toApi(ServerConnections.getApiClient(currentServerId)));
 
-    const data = await readFileAsBase64(file);
     const format = file.name.substring(file.name.lastIndexOf('.') + 1).toLowerCase();
 
-    subtitleApi.uploadSubtitle({
-        itemId: currentItemId,
-        uploadSubtitleDto: { Data: data, Language: language, IsForced: isForced, Format: format, IsHearingImpaired: isHearingImpaired }
-    }).then(function () {
+    try {
+        const data = await readFileAsBase64(file);
+        await subtitleApi.uploadSubtitle({
+            itemId: currentItemId,
+            uploadSubtitleDto: { Data: data, Language: language, IsForced: isForced, Format: format, IsHearingImpaired: isHearingImpaired }
+        });
         dlg.querySelector('#uploadSubtitle').value = '';
         loading.hide();
         hasChanges = true;
         dialogHelper.close(dlg);
-    });
+    } catch (error) {
+        showActionError(error);
+    }
 }
 
 function initEditor(page) {

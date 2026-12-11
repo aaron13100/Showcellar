@@ -1,4 +1,4 @@
-
+// SlopTank modification notice: added or changed by SlopTank on 2026-12-11.
 /**
  * Module for imageUploader.
  * @module components/imageUploader/imageUploader
@@ -7,6 +7,7 @@
 import dialogHelper from '../dialogHelper/dialogHelper';
 import dom from '../../utils/dom';
 import loading from '../loading/loading';
+import { showActionError } from '../actionFailure/actionFailure';
 import scrollHelper from '../../scripts/scrollHelper';
 import layoutManager from '../layoutManager';
 import globalize from '../../lib/globalize';
@@ -92,8 +93,6 @@ function onSubmit(e) {
         return false;
     }
 
-    loading.show();
-
     const dlg = dom.parentWithClass(this, 'dialog');
 
     const imageType = dlg.querySelector('#selectImageType').value;
@@ -103,13 +102,15 @@ function onSubmit(e) {
         return false;
     }
 
+    loading.show();
+
     ServerConnections.getApiClient(currentServerId).uploadItemImage(currentItemId, imageType, file).then(() => {
         dlg.querySelector('#uploadImage').value = '';
 
         loading.hide();
         hasChanges = true;
         dialogHelper.close(dlg);
-    });
+    }).catch(showActionError);
 
     e.preventDefault();
     return false;

@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09.
+// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09, 2026-12-11.
 import escapeHtml from 'escape-html';
 
 import { AppFeature } from 'constants/appFeature';
@@ -24,6 +24,8 @@ import toast from '../toast/toast';
 import confirm from '../confirm/confirm';
 import template from './subtitleeditor.template.html';
 import { loadDynamicModule } from 'utils/dynamicImport';
+import { showActionError, showOpenError } from '../actionFailure/actionFailure';
+import { loadView } from '../viewLoad/viewLoad';
 
 let currentItem;
 let hasChanges;
@@ -43,7 +45,7 @@ function downloadRemoteSubtitles(context, id) {
         toast(globalize.translate('MessageDownloadQueued'));
 
         focusManager.autoFocus(context);
-    });
+    }).catch(showActionError);
 }
 
 function deleteLocalSubtitle(context, index) {
@@ -72,7 +74,7 @@ function deleteLocalSubtitle(context, index) {
         }).then(function () {
             hasChanges = true;
             reload(context, apiClient, itemId);
-        });
+        }).catch(showActionError);
     });
 }
 
@@ -282,7 +284,7 @@ function searchForSubtitles(context, language) {
 
     apiClient.getJSON(url).then(function (results) {
         renderSearchResults(context, results);
-    });
+    }).catch(showActionError);
 }
 
 function reload(context, apiClient, itemId) {
@@ -310,7 +312,12 @@ function reload(context, apiClient, itemId) {
     }
 
     if (typeof itemId === 'string') {
-        apiClient.getItem(apiClient.getCurrentUserId(), itemId).then(onGetItem);
+        loadView({
+            view: context.querySelector('.formDialogContent') || context,
+            request: apiClient.getItem(apiClient.getCurrentUserId(), itemId),
+            render: onGetItem,
+            retry: () => reload(context, apiClient, itemId)
+        });
     } else {
         onGetItem(itemId);
     }
@@ -481,6 +488,9 @@ function showEditorInternal(itemId, serverId) {
 
             reload(editorContent, apiClient, item);
         });
+    }, function (error) {
+        showOpenError(error);
+        return Promise.reject(error);
     });
 }
 

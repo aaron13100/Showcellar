@@ -1,9 +1,10 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09.
+// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09, 2026-12-11.
 import globalize from '../../lib/globalize';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 import Events from '../../utils/events.ts';
 import serverNotifications from '../../scripts/serverNotifications';
 import loading from '../loading/loading';
+import { showActionError } from '../actionFailure/actionFailure';
 import dom from '../../utils/dom';
 import recordingHelper from './recordinghelper';
 
@@ -57,6 +58,9 @@ function fetchData(instance) {
         instance.Status = program.Status;
         instance.SeriesTimerId = program.SeriesTimerId;
         loadData(options.parent, program);
+    }, function (error) {
+        // The buttons stay as they were; pressing one asks the server again and says why it fails.
+        console.warn('[recordingFields] could not read the recording state', error);
     });
 }
 
@@ -175,6 +179,11 @@ function onManageSeriesRecordingClick() {
     });
 }
 
+/** recordingHelper has already told the viewer why. */
+function onChangeFailed(error) {
+    console.debug('[recordingFields] the recording was not changed', error);
+}
+
 function onRecordChange(e) {
     this.changed = true;
 
@@ -194,7 +203,7 @@ function onRecordChange(e) {
                 Events.trigger(self, 'recordingchanged');
                 fetchData(self);
                 loading.hide();
-            });
+            }).catch(onChangeFailed);
         }
     } else if (hasEnabledTimer) {
         loading.show();
@@ -202,7 +211,7 @@ function onRecordChange(e) {
             Events.trigger(self, 'recordingchanged');
             fetchData(self);
             loading.hide();
-        });
+        }).catch(onChangeFailed);
     }
 }
 
@@ -224,13 +233,13 @@ function onRecordSeriesChange(e) {
                 recordingHelper.createRecording(apiClient, options.programId, true);
             promise.then(function () {
                 fetchData(self);
-            });
+            }).catch(onChangeFailed);
         }
     } else if (this.SeriesTimerId) {
         apiClient.cancelLiveTvSeriesTimer(this.SeriesTimerId).then(function () {
             toast(globalize.translate('RecordingCancelled'));
             fetchData(self);
-        });
+        }).catch(showActionError);
     }
 }
 
