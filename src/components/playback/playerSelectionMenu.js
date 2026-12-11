@@ -1,8 +1,9 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09, 2026-09-24, 2026-11-15.
+// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09, 2026-09-24, 2026-11-15, 2026-12-11.
 import { AppFeature } from 'constants/appFeature';
 import Events from '../../utils/events.ts';
 import browser from '../../scripts/browser';
 import loading from '../loading/loading';
+import { showActionError } from '../actionFailure/actionFailure';
 import { playbackManager } from '../playback/playbackmanager';
 import { pluginManager } from '../pluginManager';
 import { appRouter } from '../router/appRouter';
@@ -120,12 +121,8 @@ export function show(button) {
             }).catch(() => {
                 // action sheet closed
             });
-        }).catch(err => {
-            console.error('[playerSelectionMenu] failed to import action sheet', err);
-        });
-    }).catch(err => {
-        console.error('[playerSelectionMenu] failed to get playback targets', err);
-    });
+        }).catch(showActionError);
+    }).catch(showActionError);
 }
 
 function showActivePlayerMenu(playerInfo) {

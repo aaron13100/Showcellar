@@ -1,5 +1,5 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-12-04, 2026-12-05.
-import { describe, expect, it } from 'vitest';
+// SlopTank modification notice: added or changed by SlopTank on 2026-12-04, 2026-12-05, 2026-12-11.
+import { describe, expect, it, vi } from 'vitest';
 
 import Events from '../../utils/events.ts';
 import { createPlaybackItemResolver } from './playbackItemResolver';
@@ -36,6 +36,23 @@ describe('playback session start', () => {
 
         expect(steps).toEqual(['prefetch-intros:episode-1', 'resolve-start']);
     });
+
+    it('releases the spinner and says why when a request needed to start fails', async () => {
+        const refusal = { status: 503, text: () => Promise.resolve('Library is locked') };
+        const session = createPlaybackSession({
+            manager: { _currentPlayer: null },
+            items: { getItemsForPlayback: () => Promise.reject(refusal) },
+            serverConnections: { getApiClient: () => ({}) }
+        });
+
+        await expect(session.play({ ids: ['movie-1'], serverId: 'session-test-server', fullscreen: true }))
+            .rejects.toBe(refusal);
+
+        await vi.waitFor(() => {
+            expect(document.querySelector('.dialog .formDialogContent .text')?.textContent).toContain('(Library is locked)');
+        }, { timeout: 20000 });
+        expect(document.querySelector('.docspinner.mdlSpinnerActive')).toBeNull();
+    }, 30000);
 });
 
 const SERVER_ID = 'session-queue-test-server';

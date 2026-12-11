@@ -1,4 +1,5 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-11-29.
+// SlopTank modification notice: added or changed by SlopTank on 2026-11-29, 2026-12-11.
+import { showActionError } from 'components/actionFailure/actionFailure';
 import { formatStartupFailure } from 'utils/startupFailure';
 import escapeHtml from 'escape-html';
 import loading from '../../../components/loading/loading';
@@ -151,9 +152,7 @@ export default function (view, params) {
             ServerConnections.deleteServer(server.Id).then(function () {
                 loading.hide();
                 loadServers();
-            }).catch(err => {
-                console.error('[selectServer] failed to delete server', err);
-            });
+            }).catch(showActionError);
         }).catch(() => {
             // confirm dialog closed
         });

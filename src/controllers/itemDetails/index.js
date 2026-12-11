@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-07-18, 2026-07-24, 2026-07-31, 2026-08-03, 2026-08-11, 2026-09-08, 2026-09-09, 2026-09-27, 2026-11-15, 2026-11-29, 2026-12-04.
+// SlopTank modification notice: added or changed by SlopTank on 2026-07-18, 2026-07-24, 2026-07-31, 2026-08-03, 2026-08-11, 2026-09-08, 2026-09-09, 2026-09-27, 2026-11-15, 2026-11-29, 2026-12-04, 2026-12-11.
 import { BaseItemKind } from '@jellyfin/sdk/lib/generated-client/models/base-item-kind';
 import { PersonKind } from '@jellyfin/sdk/lib/generated-client/models/person-kind';
 import { getLibraryApi } from '@jellyfin/sdk/lib/utils/api/library-api';
@@ -12,7 +12,6 @@ import { appHost } from 'components/apphost';
 import { clearBackdrop, setBackdrops } from 'components/backdrop/backdrop';
 import cardBuilder from 'components/cardbuilder/cardBuilder';
 import { buildCardImage } from 'components/cardbuilder/cardImage';
-import confirm from 'components/confirm/confirm';
 import imageLoader from 'components/images/imageLoader';
 import renderSimilarItems, { disposeSimilarItems } from './similarItemsRenderer';
 import itemContextMenu from 'components/itemContextMenu';
@@ -21,6 +20,7 @@ import mediaInfo from 'components/mediainfo/mediainfo';
 import layoutManager from 'components/layoutManager';
 import listView from 'components/listview/listview';
 import loading from 'components/loading/loading';
+import { clearViewLoadError, showViewLoadError } from 'components/viewLoad/viewLoad';
 import { playbackManager } from 'components/playback/playbackmanager';
 import { appRouter } from 'components/router/appRouter';
 import { canonicalizeLegacyGuidRoute } from 'components/router/permalinkCanonicalizer';
@@ -49,9 +49,9 @@ import 'elements/emby-playstatebutton/emby-playstatebutton';
 import 'elements/emby-ratingbutton/emby-ratingbutton';
 import 'elements/emby-scroller/emby-scroller';
 import 'elements/emby-select/emby-select';
-
 import 'styles/scrollstyles.scss';
 import { loadDynamicModule } from 'utils/dynamicImport';
+import { splitVersions } from './splitVersions';
 
 /** Item types that use a list view for their children. */
 const LIST_VIEW_TYPES = [
@@ -1861,6 +1861,7 @@ export default function (view, params) {
 
     function reload(instance, page, pageParams) {
         loading.show();
+        clearViewLoadError(page);
 
         const apiClient = getApiClient();
 
@@ -1901,20 +1902,7 @@ export default function (view, params) {
                 userId: apiClient.getCurrentUserId()
             });
         }).catch((error) => {
-            console.error('failed to get item or current user: ', error);
-        });
-    }
-
-    function splitVersions(instance, page, apiClient, pageParams) {
-        confirm('Are you sure you wish to split the media sources into separate items?', 'Split Media Apart').then(function () {
-            loading.show();
-            apiClient.ajax({
-                type: 'DELETE',
-                url: apiClient.getUrl('Videos/' + pageParams.id + '/AlternateSources')
-            }).then(function () {
-                loading.hide();
-                reload(instance, page, pageParams);
-            });
+            showViewLoadError(page, error, () => reload(instance, page, pageParams));
         });
     }
 
@@ -2089,7 +2077,7 @@ export default function (view, params) {
         bindAll(view, '.btnDownload', 'click', onDownloadClick);
         view.querySelector('.trackSelections').addEventListener('submit', onTrackSelectionsSubmit);
         view.querySelector('.btnSplitVersions').addEventListener('click', function () {
-            splitVersions(self, view, apiClient, params);
+            splitVersions({ apiClient, itemId: params.id, onSplit: () => reload(self, view, params) });
         });
         bindAll(view, '.btnMoreCommands', 'click', onMoreCommandsClick);
         view.querySelector('.selectSource').addEventListener('change', function () {

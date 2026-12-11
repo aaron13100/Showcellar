@@ -34,6 +34,7 @@ import dom from '../../../utils/dom';
 import datetime from '../../../scripts/datetime';
 import Events from '../../../utils/events.ts';
 import globalize from '../../../lib/globalize';
+import { errorSuffix } from '../../../scripts/errorSuffix';
 import { appHost } from '../../../components/apphost';
 import layoutManager from '../../../components/layoutManager';
 import * as userSettings from '../../../scripts/settings/userSettings';
@@ -641,15 +642,13 @@ export default function (view) {
         playEpisode: item => playbackManager.play({
             items: [ item ],
             startPositionTicks: item.UserData?.PlaybackPositionTicks || 0,
-            fullscreen: true
+            fullscreen: true,
+            // reportError says why, in the player's own toast.
+            failureReportedByCaller: true
         }),
         reportError: (translationKey, error) => {
-            const status = error?.response?.status || error?.status;
-            const rawDetail = error instanceof Error ? error.message : String(error);
-            const detail = status && !rawDetail.includes(String(status)) ? `HTTP ${status}: ${rawDetail}` : rawDetail;
-            const message = `${globalize.translate(translationKey)} (${detail})`;
-            console.error(`[EpisodePlaybackMenu] ${message}`, error);
-            showVideoToast(message);
+            console.error(`[EpisodePlaybackMenu] ${translationKey}`, error);
+            errorSuffix(error).then(suffix => showVideoToast(globalize.translate(translationKey) + suffix));
         },
         translate: globalize.translate
     });

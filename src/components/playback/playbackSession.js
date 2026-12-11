@@ -21,6 +21,8 @@
 import { PluginType } from '../../types/plugin.ts';
 import Events from '../../utils/events.ts';
 import loading from '../loading/loading';
+import { showActionError } from '../actionFailure/actionFailure';
+import globalize from '../../lib/globalize';
 import { MediaError } from 'types/mediaError';
 import { PlaybackManagerError, PlaybackManagerErrorCode } from './playbackManagerError';
 import {
@@ -337,6 +339,32 @@ export function createPlaybackSession(context) {
         player.destroy(options);
     }
 
+    /** Resolves what a play request has to start: its items, with their additional parts. */
+    async function prepareItems(options, startupTraceId) {
+        let { items } = options;
+        // If items were not passed directly, fetch them by ID
+        if (!items) {
+            if (!options.serverId) {
+                throw new PlaybackManagerError(PlaybackManagerErrorCode.MissingServerId, 'serverId required!');
+            }
+
+            items = (await traceOperation(startupTraceId, 'item-fetch', () => context.items.getItemsForPlayback(options.serverId, {
+                Ids: options.ids.join(',')
+            }))).Items;
+        }
+
+        // Ask for the cinema-mode pre-roll now, so its answer is on the way
+        // while the items to start are resolved; the start never waits for it.
+        context.items.prefetchIntros(items[options.startIndex || 0]);
+
+        // A lone episode starts on its own. Its series queue loads after playback starts.
+        const start = await traceOperation(startupTraceId, 'translate-items', () => context.items.resolvePlaybackStart(items, options));
+        // Add any additional parts for movies or episodes
+        items = await traceOperation(startupTraceId, 'additional-parts', () => context.items.getAdditionalParts(start.items));
+
+        return { items, start };
+    }
+
     async function play(options) {
         const playRequest = ++latestPlayRequest;
         normalizePlayOptions(options);
@@ -369,30 +397,26 @@ export function createPlaybackSession(context) {
             }
         }
 
-        if (options.fullscreen && !options.alreadyOnVideoOsd) {
+        const showsSpinner = options.fullscreen && !options.alreadyOnVideoOsd;
+        if (showsSpinner) {
             loading.show();
         }
 
-        let { items } = options;
-        // If items were not passed directly, fetch them by ID
-        if (!items) {
-            if (!options.serverId) {
-                throw new PlaybackManagerError(PlaybackManagerErrorCode.MissingServerId, 'serverId required!');
+        let items, start;
+        try {
+            ({ items, start } = await prepareItems(options, startupTraceId));
+        } catch (error) {
+            // After a newer play request, the spinner and the screen are its own.
+            if (showsSpinner && playRequest === latestPlayRequest) {
+                if (options.failureReportedByCaller) {
+                    loading.hide();
+                } else {
+                    showActionError(error, { title: globalize.translate('HeaderPlaybackError') });
+                }
             }
-
-            items = (await traceOperation(startupTraceId, 'item-fetch', () => context.items.getItemsForPlayback(options.serverId, {
-                Ids: options.ids.join(',')
-            }))).Items;
+            throw error;
         }
 
-        // Ask for the cinema-mode pre-roll now, so its answer is on the way
-        // while the items to start are resolved; the start never waits for it.
-        context.items.prefetchIntros(items[options.startIndex || 0]);
-
-        // A lone episode starts on its own. Its series queue loads after playback starts.
-        const start = await traceOperation(startupTraceId, 'translate-items', () => context.items.resolvePlaybackStart(items, options));
-        // Add any additional parts for movies or episodes
-        items = await traceOperation(startupTraceId, 'additional-parts', () => context.items.getAdditionalParts(start.items));
         // Adjust the start index for additional parts added to the queue
         if (options.startIndex) {
             let adjustedStartIndex = 0;

@@ -1,4 +1,5 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09.
+// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09, 2026-12-11.
+import { showOpenError } from 'components/actionFailure/actionFailure';
 import loading from 'components/loading/loading';
 import { getCurrentItemId, setCurrentItemId } from 'scripts/editorsidebar';
 import { loadDynamicModule } from 'utils/dynamicImport';
@@ -10,7 +11,7 @@ function reload(context, itemId) {
         loadDynamicModule(() => import('../components/metadataEditor/metadataEditor'),
             '../components/metadataEditor/metadataEditor').then(({ default: metadataEditor }) => {
             metadataEditor.embed(context.querySelector('.editPageInnerContent'), itemId, ApiClient.serverInfo().Id);
-        });
+        }).catch(showOpenError);
     } else {
         context.querySelector('.editPageInnerContent').innerHTML = '';
         loading.hide();
