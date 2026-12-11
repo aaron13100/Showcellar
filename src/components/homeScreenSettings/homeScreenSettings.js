@@ -1,4 +1,4 @@
-
+// SlopTank modification notice: added or changed by SlopTank on 2026-12-11.
 import escapeHtml from 'escape-html';
 
 import { getUserViewsQuery } from 'hooks/useUserViews';
@@ -9,6 +9,8 @@ import { queryClient } from 'utils/query/queryClient';
 import layoutManager from '../layoutManager';
 import focusManager from '../focusManager';
 import globalize from '../../lib/globalize';
+import { showActionError } from 'components/actionFailure/actionFailure';
+import { loadView } from 'components/viewLoad/viewLoad';
 import loading from '../loading/loading';
 import Events from '../../utils/events.ts';
 import homeSections from '../homesections/homesections';
@@ -300,7 +302,7 @@ function loadForm(context, user, userSettings, apiClient) {
         ));
     const promise2 = apiClient.getJSON(apiClient.getUrl(`Users/${user.Id}/GroupingOptions`));
 
-    Promise.all([promise1, promise2]).then(responses => {
+    return Promise.all([promise1, promise2]).then(responses => {
         renderViewOrder(context, user, responses[0]);
 
         renderPerLibrarySettings(context, user, responses[0].Items, userSettings);
@@ -402,18 +404,17 @@ function saveUser(context, user, userSettingsInstance, apiClient) {
 function save(instance, context, userId, userSettings, apiClient, enableSaveConfirmation) {
     loading.show();
 
-    apiClient.getUser(userId).then(user => {
-        saveUser(context, user, userSettings, apiClient).then(() => {
+    apiClient.getUser(userId)
+        .then(user => saveUser(context, user, userSettings, apiClient))
+        .then(() => {
             loading.hide();
             if (enableSaveConfirmation) {
                 toast(globalize.translate('SettingsSaved'));
             }
 
             Events.trigger(instance, 'saved');
-        }, () => {
-            loading.hide();
-        });
-    });
+        })
+        .catch(showActionError);
 }
 
 function onSubmit(e) {
@@ -425,7 +426,7 @@ function onSubmit(e) {
     userSettings.setUserInfo(userId, apiClient).then(() => {
         const enableSaveConfirmation = self.options.enableSaveConfirmation;
         save(self, self.options.element, userId, userSettings, apiClient, enableSaveConfirmation);
-    });
+    }).catch(showActionError);
 
     // Disable default form submission
     if (e) {
@@ -492,16 +493,21 @@ class HomeScreenSettings {
         const apiClient = ServerConnections.getApiClient(self.options.serverId);
         const userSettings = self.options.userSettings;
 
-        apiClient.getUser(userId).then(user => {
-            userSettings.setUserInfo(userId, apiClient).then(() => {
+        return loadView({
+            view: context,
+            form: context.querySelector('form'),
+            request: apiClient.getUser(userId).then(user => userSettings.setUserInfo(userId, apiClient).then(() => user)),
+            render: user => {
                 self.dataLoaded = true;
 
-                loadForm(context, user, userSettings, apiClient);
+                const loaded = loadForm(context, user, userSettings, apiClient);
 
                 if (autoFocus) {
                     focusManager.autoFocus(context);
                 }
-            });
+                return loaded;
+            },
+            retry: () => self.loadData(autoFocus)
         });
     }
 

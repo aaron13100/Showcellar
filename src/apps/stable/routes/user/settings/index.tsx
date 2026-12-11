@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-08-03, 2026-09-09.
+// SlopTank modification notice: added or changed by SlopTank on 2026-08-03, 2026-09-09, 2026-12-11.
 import type { UserDto } from '@jellyfin/sdk/lib/generated-client/models/user-dto';
 import React, { useEffect, useMemo, useState, type FC } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -6,6 +6,7 @@ import { useSearchParams } from 'react-router-dom';
 import { appHost } from 'components/apphost';
 import layoutManager from 'components/layoutManager';
 import Loading from 'components/loading/LoadingComponent';
+import ViewLoadFailure from 'components/viewLoad/ViewLoadFailure';
 import Page from 'components/Page';
 import { AppFeature } from 'constants/appFeature';
 import LinkButton from 'elements/emby-button/LinkButton';
@@ -25,7 +26,7 @@ const UserSettingsPage: FC = () => {
         data: isQuickConnectEnabled,
         isPending: isQuickConnectEnabledPending
     } = useQuickConnectEnabled();
-    const { data: users } = useUsers();
+    const { data: users, error: usersError, refetch: refetchUsers } = useUsers();
     const [ user, setUser ] = useState<UserDto>();
 
     const userId = useMemo(() => (
@@ -41,6 +42,11 @@ const UserSettingsPage: FC = () => {
             else setUser(users?.find(({ Id }) => userId === Id));
         }
     }, [ currentUser, userId, users ]);
+
+    // The signed-in user is already known; another user comes from the list.
+    if (!user && usersError && userId !== currentUser?.Id) {
+        return <ViewLoadFailure error={usersError} retry={refetchUsers} className='mainAnimatedPage libraryPage userPreferencesPage noSecondaryNavPage' />;
+    }
 
     if (!userId || !user || isQuickConnectEnabledPending) {
         return (

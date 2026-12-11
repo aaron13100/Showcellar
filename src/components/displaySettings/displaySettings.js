@@ -1,3 +1,4 @@
+// SlopTank modification notice: added or changed by SlopTank on 2026-12-11.
 import escapeHtml from 'escape-html';
 
 import { AppFeature } from 'constants/appFeature';
@@ -8,6 +9,8 @@ import { appHost } from '../apphost';
 import focusManager from '../focusManager';
 import datetime from '../../scripts/datetime';
 import globalize from '../../lib/globalize';
+import { showActionError } from 'components/actionFailure/actionFailure';
+import { loadView } from 'components/viewLoad/viewLoad';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 import loading from '../loading/loading';
 import skinManager from '../../scripts/themeManager';
@@ -187,17 +190,16 @@ function saveUser(context, user, userSettingsInstance, apiClient) {
 function save(instance, context, userId, userSettings, apiClient, enableSaveConfirmation) {
     loading.show();
 
-    apiClient.getUser(userId).then(user => {
-        saveUser(context, user, userSettings, apiClient).then(() => {
+    apiClient.getUser(userId)
+        .then(user => saveUser(context, user, userSettings, apiClient))
+        .then(() => {
             loading.hide();
             if (enableSaveConfirmation) {
                 toast(globalize.translate('SettingsSaved'));
             }
             Events.trigger(instance, 'saved');
-        }, () => {
-            loading.hide();
-        });
-    });
+        })
+        .catch(showActionError);
 }
 
 function onSubmit(e) {
@@ -209,7 +211,7 @@ function onSubmit(e) {
     userSettings.setUserInfo(userId, apiClient).then(() => {
         const enableSaveConfirmation = self.options.enableSaveConfirmation;
         save(self, self.options.element, userId, userSettings, apiClient, enableSaveConfirmation);
-    });
+    }).catch(showActionError);
 
     // Disable default form submission
     if (e) {
@@ -243,14 +245,18 @@ class DisplaySettings {
         const apiClient = ServerConnections.getApiClient(self.options.serverId);
         const userSettings = self.options.userSettings;
 
-        return apiClient.getUser(userId).then(user => {
-            return userSettings.setUserInfo(userId, apiClient).then(() => {
+        return loadView({
+            view: context,
+            form: context.querySelector('form'),
+            request: apiClient.getUser(userId).then(user => userSettings.setUserInfo(userId, apiClient).then(() => user)),
+            render: user => {
                 self.dataLoaded = true;
                 loadForm(context, user, userSettings);
                 if (autoFocus) {
                     focusManager.autoFocus(context);
                 }
-            });
+            },
+            retry: () => self.loadData(autoFocus)
         });
     }
 

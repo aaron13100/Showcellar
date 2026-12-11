@@ -1,3 +1,4 @@
+// SlopTank modification notice: added or changed by SlopTank on 2026-12-11.
 import { MediaSegmentType } from '@jellyfin/sdk/lib/generated-client/models/media-segment-type';
 import escapeHTML from 'escape-html';
 
@@ -12,6 +13,8 @@ import browser from '../../scripts/browser';
 import focusManager from '../focusManager';
 import qualityoptions from '../qualityOptions';
 import globalize from '../../lib/globalize';
+import { showActionError } from 'components/actionFailure/actionFailure';
+import { loadView } from 'components/viewLoad/viewLoad';
 import loading from '../loading/loading';
 import Events from '../../utils/events.ts';
 import toast from '../toast/toast';
@@ -198,7 +201,7 @@ function loadForm(context, user, userSettings, systemInfo, apiClient) {
 
     context.querySelector('#selectAllowedAudioChannels').value = userSettings.allowedAudioChannels();
 
-    apiClient.getCultures().then(allCultures => {
+    const languagesLoaded = apiClient.getCultures().then(allCultures => {
         populateLanguages(context.querySelector('#selectAudioLanguage'), allCultures);
 
         context.querySelector('#selectAudioLanguage', context).value = user.Configuration.AudioLanguagePreference || '';
@@ -272,6 +275,8 @@ function loadForm(context, user, userSettings, systemInfo, apiClient) {
     populateMediaSegments(mediaSegmentContainer, userSettings);
 
     loading.hide();
+
+    return languagesLoaded;
 }
 
 function saveUser(context, user, userSettingsInstance, apiClient) {
@@ -321,18 +326,17 @@ function saveUser(context, user, userSettingsInstance, apiClient) {
 function save(instance, context, userId, userSettings, apiClient, enableSaveConfirmation) {
     loading.show();
 
-    apiClient.getUser(userId).then(user => {
-        saveUser(context, user, userSettings, apiClient).then(() => {
+    apiClient.getUser(userId)
+        .then(user => saveUser(context, user, userSettings, apiClient))
+        .then(() => {
             loading.hide();
             if (enableSaveConfirmation) {
                 toast(globalize.translate('SettingsSaved'));
             }
 
             Events.trigger(instance, 'saved');
-        }, () => {
-            loading.hide();
-        });
-    });
+        })
+        .catch(showActionError);
 }
 
 function onSubmit(e) {
@@ -344,7 +348,7 @@ function onSubmit(e) {
     userSettings.setUserInfo(userId, apiClient).then(() => {
         const enableSaveConfirmation = self.options.enableSaveConfirmation;
         save(self, self.options.element, userId, userSettings, apiClient, enableSaveConfirmation);
-    });
+    }).catch(showActionError);
 
     // Disable default form submission
     if (e) {
@@ -385,14 +389,17 @@ class PlaybackSettings {
         const apiClient = ServerConnections.getApiClient(self.options.serverId);
         const userSettings = self.options.userSettings;
 
-        apiClient.getUser(userId).then(user => {
-            apiClient.getSystemInfo().then(systemInfo => {
-                userSettings.setUserInfo(userId, apiClient).then(() => {
-                    self.dataLoaded = true;
+        return loadView({
+            view: context,
+            form: context.querySelector('form'),
+            request: apiClient.getUser(userId).then(user => apiClient.getSystemInfo()
+                .then(systemInfo => userSettings.setUserInfo(userId, apiClient).then(() => ({ user, systemInfo })))),
+            render: ({ user, systemInfo }) => {
+                self.dataLoaded = true;
 
-                    loadForm(context, user, userSettings, systemInfo, apiClient);
-                });
-            });
+                return loadForm(context, user, userSettings, systemInfo, apiClient);
+            },
+            retry: () => self.loadData()
         });
     }
 

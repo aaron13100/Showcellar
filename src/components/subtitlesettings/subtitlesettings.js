@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-07-23, 2026-08-09, 2026-09-09, 2026-11-01, 2026-11-15.
+// SlopTank modification notice: added or changed by SlopTank on 2026-07-23, 2026-08-09, 2026-09-09, 2026-11-01, 2026-11-15, 2026-12-11.
 import { AppFeature } from 'constants/appFeature';
 import globalize from '../../lib/globalize';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
@@ -7,6 +7,8 @@ import appSettings from '../../scripts/settings/appSettings';
 import focusManager from '../focusManager';
 import layoutManager from '../layoutManager';
 import loading from '../loading/loading';
+import { showActionError } from 'components/actionFailure/actionFailure';
+import { loadView } from 'components/viewLoad/viewLoad';
 // Namespace import: the module's former default export was a hand-written list
 // of its own functions and could silently omit one (see the comment at the
 // bottom of subtitleappearancehelper.js).
@@ -47,7 +49,7 @@ function getSubtitleAppearanceObject(context) {
 }
 
 function loadForm(context, user, userSettings, appearanceSettings, apiClient) {
-    apiClient.getCultures().then(function (allCultures) {
+    return apiClient.getCultures().then(function (allCultures) {
         if (appHost.supports(AppFeature.SubtitleBurnIn) && user.Policy.EnableVideoPlaybackTranscoding) {
             context.querySelector('.fldBurnIn').classList.remove('hide');
         }
@@ -113,18 +115,19 @@ function save(instance, context, userId, userSettings, apiClient, enableSaveConf
     appSettings.set('subtitlerenderpgs', context.querySelector('#chkSubtitleRenderPgs').checked);
     appSettings.alwaysBurnInSubtitleWhenTranscoding(context.querySelector('#chkAlwaysBurnInSubtitleWhenTranscoding').checked);
 
-    apiClient.getUser(userId).then(function (user) {
-        saveUser(context, user, userSettings, instance.appearanceKey, apiClient).then(function () {
+    apiClient.getUser(userId)
+        .then(function (user) {
+            return saveUser(context, user, userSettings, instance.appearanceKey, apiClient);
+        })
+        .then(function () {
             loading.hide();
             if (enableSaveConfirmation) {
                 toast(globalize.translate('SettingsSaved'));
             }
 
             Events.trigger(instance, 'saved');
-        }, function () {
-            loading.hide();
-        });
-    });
+        })
+        .catch(showActionError);
 }
 
 function onSubtitleModeChange(e) {
@@ -303,14 +306,18 @@ export class SubtitleSettings {
         const apiClient = ServerConnections.getApiClient(self.options.serverId);
         const userSettings = self.options.userSettings;
 
-        apiClient.getUser(userId).then(function (user) {
-            userSettings.setUserInfo(userId, apiClient).then(function () {
+        return loadView({
+            view: context,
+            form: context.querySelector('form'),
+            request: apiClient.getUser(userId).then(user => userSettings.setUserInfo(userId, apiClient).then(() => user)),
+            render: user => {
                 self.dataLoaded = true;
 
                 const appearanceSettings = userSettings.getSubtitleAppearanceSettings(self.options.appearanceKey);
 
-                loadForm(context, user, userSettings, appearanceSettings, apiClient);
-            });
+                return loadForm(context, user, userSettings, appearanceSettings, apiClient);
+            },
+            retry: () => self.loadData()
         });
     }
 
@@ -331,7 +338,7 @@ export class SubtitleSettings {
         userSettings.setUserInfo(userId, apiClient).then(function () {
             const enableSaveConfirmation = self.options.enableSaveConfirmation;
             save(self, self.options.element, userId, userSettings, apiClient, enableSaveConfirmation);
-        });
+        }).catch(showActionError);
 
         // Disable default form submission
         if (e) {

@@ -1,3 +1,4 @@
+// SlopTank modification notice: added or changed by SlopTank on 2026-12-11.
 import Button from '@mui/material/Button';
 import { SelectChangeEvent } from '@mui/material/Select';
 import Stack from '@mui/material/Stack';
@@ -11,12 +12,15 @@ import { LocalizationPreferences } from 'apps/experimental/features/preferences/
 import { NextUpPreferences } from 'apps/experimental/features/preferences/components/NextUpPreferences';
 import type { DisplaySettingsValues } from 'apps/experimental/features/preferences/types/displaySettingsValues';
 import LoadingComponent from 'components/loading/LoadingComponent';
+import ViewLoadFailure from 'components/viewLoad/ViewLoadFailure';
 import Page from 'components/Page';
 import globalize from 'lib/globalize';
 
 export default function UserDisplayPreferences() {
     const {
+        error,
         loading,
+        reload,
         submitChanges,
         updateField,
         values
@@ -39,6 +43,10 @@ export default function UserDisplayPreferences() {
             });
         }
     }, [updateField, values]);
+
+    if (error) {
+        return <ViewLoadFailure error={error} retry={reload} className='mainAnimatedPage libraryPage userPreferencesPage noSecondaryNavPage' />;
+    }
 
     if (loading || !values) {
         return <LoadingComponent />;

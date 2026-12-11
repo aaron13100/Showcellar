@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-07-28, 2026-09-08, 2026-09-09, 2026-11-15, 2026-11-29.
+// SlopTank modification notice: added or changed by SlopTank on 2026-07-28, 2026-09-08, 2026-09-09, 2026-11-15, 2026-11-29, 2026-12-11.
 import { fetchWithTimeout } from 'utils/fetch';
 import type { UserDto } from '@jellyfin/sdk/lib/generated-client';
 import { ImageType } from '@jellyfin/sdk/lib/generated-client/models/image-type';
@@ -41,6 +41,7 @@ import UserPasswordForm from 'components/dashboard/users/UserPasswordForm';
 import ExternalLoginLinks from 'components/dashboard/users/ExternalLoginLinks';
 import Page from 'components/Page';
 import Loading from 'components/loading/LoadingComponent';
+import ViewLoadFailure from 'components/viewLoad/ViewLoadFailure';
 import Button from 'elements/emby-button/Button';
 import { useApi } from 'hooks/useApi';
 
@@ -83,7 +84,7 @@ const profileAvatars: ProfileAvatar[] = [
 const UserProfile: FunctionComponent = () => {
     const [ searchParams ] = useSearchParams();
     const userId = searchParams.get('userId');
-    const { data: user, isPending: isUserPending } = useUser(userId ? { userId } : undefined);
+    const { data: user, isPending: isUserPending, error: userError, refetch: refetchUser } = useUser(userId ? { userId } : undefined);
     const { refreshUser } = useApi();
     const libraryMenu = useMemo(async () => ((await loadDynamicModule(() => import('../../../../scripts/libraryMenu'), '../../../../scripts/libraryMenu')).default), []);
     const uploadImageInput = useRef<HTMLInputElement>(null);
@@ -258,6 +259,10 @@ const UserProfile: FunctionComponent = () => {
             loading.hide();
         }
     }, [ refreshUser, userId ]);
+
+    if (userError && !user) {
+        return <ViewLoadFailure error={userError} retry={refetchUser} className='mainAnimatedPage libraryPage userPreferencesPage noSecondaryNavPage' />;
+    }
 
     if (isUserPending || !user) {
         return <Loading />;

@@ -1,3 +1,4 @@
+// SlopTank modification notice: added or changed by SlopTank on 2026-12-11.
 import type { UserDto } from '@jellyfin/sdk/lib/generated-client';
 import { ApiClient } from 'jellyfin-apiclient';
 import { useCallback, useEffect, useState } from 'react';
@@ -22,6 +23,9 @@ export function useDisplaySettings({ userId }: UseDisplaySettingsParams) {
     const [loading, setLoading] = useState(true);
     const [userSettings, setUserSettings] = useState<UserSettings>();
     const [displaySettings, setDisplaySettings] = useState<DisplaySettingsValues>();
+    const [error, setError] = useState<unknown>();
+    const [attempt, setAttempt] = useState(0);
+    const reload = useCallback(() => setAttempt(count => count + 1), []);
     const { __legacyApiClient__, user: currentUser } = useApi();
     const { defaultTheme } = useThemes();
 
@@ -31,20 +35,20 @@ export function useDisplaySettings({ userId }: UseDisplaySettingsParams) {
         }
 
         setLoading(true);
+        setError(undefined);
 
-        void (async () => {
-            const loadedSettings = await loadDisplaySettings({ api: __legacyApiClient__, currentUser, userId, defaultTheme });
-
-            setDisplaySettings(loadedSettings.displaySettings);
-            setUserSettings(loadedSettings.userSettings);
-
-            setLoading(false);
-        })();
+        loadDisplaySettings({ api: __legacyApiClient__, currentUser, userId, defaultTheme })
+            .then(loadedSettings => {
+                setDisplaySettings(loadedSettings.displaySettings);
+                setUserSettings(loadedSettings.userSettings);
+            })
+            .catch(setError)
+            .finally(() => setLoading(false));
 
         return () => {
             setLoading(false);
         };
-    }, [__legacyApiClient__, currentUser, userId]);
+    }, [__legacyApiClient__, currentUser, userId, attempt]);
 
     const saveSettings = useCallback(async (newSettings: DisplaySettingsValues) => {
         if (!userId || !userSettings || !__legacyApiClient__) {
@@ -60,7 +64,9 @@ export function useDisplaySettings({ userId }: UseDisplaySettingsParams) {
 
     return {
         displaySettings,
+        error,
         loading,
+        reload,
         saveDisplaySettings: saveSettings
     };
 }
