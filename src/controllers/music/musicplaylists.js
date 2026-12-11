@@ -1,9 +1,10 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09.
+// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09, 2026-12-11.
 import * as userSettings from '../../scripts/settings/userSettings';
 import cardBuilder from '../../components/cardbuilder/cardBuilder';
 import imageLoader from '../../components/images/imageLoader';
 import loading from '../../components/loading/loading';
 import { loadDynamicModule } from 'utils/dynamicImport';
+import { loadView } from 'components/viewLoad/viewLoad';
 
 export default function (view, params, tabContent) {
     function getPageData() {
@@ -44,28 +45,32 @@ export default function (view, params, tabContent) {
 
     function reloadItems(context, promise) {
         const query = getQuery();
-        promise.then(function (result) {
-            let html = '';
-            html = cardBuilder.getCardsHtml({
-                items: result.Items,
-                shape: 'square',
-                showTitle: true,
-                coverImage: true,
-                centerText: true,
-                overlayPlayButton: true,
-                allowBottomPadding: true,
-                cardLayout: false
-            });
-            const elem = context.querySelector('#items');
-            elem.innerHTML = html;
-            imageLoader.lazyChildren(elem);
-            userSettings.saveQuerySettings(getSavedQueryKey(), query);
-            loading.hide();
+        loadView({
+            view: context,
+            request: promise,
+            render: (result) => {
+                let html = '';
+                html = cardBuilder.getCardsHtml({
+                    items: result.Items,
+                    shape: 'square',
+                    showTitle: true,
+                    coverImage: true,
+                    centerText: true,
+                    overlayPlayButton: true,
+                    allowBottomPadding: true,
+                    cardLayout: false
+                });
+                const elem = context.querySelector('#items');
+                elem.innerHTML = html;
+                imageLoader.lazyChildren(elem);
+                userSettings.saveQuerySettings(getSavedQueryKey(), query);
 
-            loadDynamicModule(() => import('../../components/autoFocuser'),
-                '../../components/autoFocuser').then(({ default: autoFocuser }) => {
-                autoFocuser.autoFocus(context);
-            });
+                loadDynamicModule(() => import('../../components/autoFocuser'),
+                    '../../components/autoFocuser').then(({ default: autoFocuser }) => {
+                    autoFocuser.autoFocus(context);
+                });
+            },
+            retry: () => reloadItems(context, getPromise())
         });
     }
 

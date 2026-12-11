@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-08-03, 2026-09-09.
+// SlopTank modification notice: added or changed by SlopTank on 2026-08-03, 2026-09-09, 2026-12-11.
 import dom from 'utils/dom';
 import globalize from 'lib/globalize';
 import { getBackdropShape, getPortraitShape, getSquareShape } from 'utils/card';
@@ -7,7 +7,6 @@ import { getParameterByName } from 'utils/url';
 import cardBuilder from './cardbuilder/cardBuilder';
 import imageLoader from './images/imageLoader';
 import layoutManager from './layoutManager';
-import loading from './loading/loading';
 
 import 'elements/emby-itemscontainer/emby-itemscontainer';
 
@@ -187,8 +186,11 @@ function loadSection(elem, userId, topParentId, section, isSingleSection) {
     });
 }
 
+/**
+ * Draws the favorite sections into the page's .favoriteSections.
+ * @returns A promise for every section; the caller shows loading and failures.
+ */
 export function loadSections(page, userId, topParentId, types) {
-    loading.show();
     let sections = getSections();
     const sectionid = getParameterByName('sectionid');
 
@@ -224,9 +226,7 @@ export function loadSections(page, userId, topParentId, types) {
         promises.push(loadSection(elem, userId, topParentId, section, sections.length === 1));
     }
 
-    Promise.all(promises).then(function () {
-        loading.hide();
-    });
+    return Promise.all(promises);
 }
 
 export default {

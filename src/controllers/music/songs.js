@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09.
+// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09, 2026-12-11.
 
 import libraryBrowser from '../../scripts/libraryBrowser';
 import imageLoader from '../../components/images/imageLoader';
@@ -13,6 +13,7 @@ import { setFilterStatus } from 'components/filterdialog/filterIndicator';
 
 import '../../elements/emby-itemscontainer/emby-itemscontainer';
 import { loadDynamicModule } from 'utils/dynamicImport';
+import { loadView } from 'components/viewLoad/viewLoad';
 
 export default function (view, params, tabContent) {
     function getPageData() {
@@ -58,77 +59,82 @@ export default function (view, params, tabContent) {
         const query = getQuery();
         setFilterStatus(tabContent, query);
 
-        ApiClient.getItems(Dashboard.getCurrentUserId(), query).then(function (result) {
-            function onNextPageClick() {
-                if (isLoading) {
-                    return;
+        loadView({
+            view: tabContent,
+            request: ApiClient.getItems(Dashboard.getCurrentUserId(), query),
+            render: (result) => {
+                function onNextPageClick() {
+                    if (isLoading) {
+                        return;
+                    }
+
+                    if (userSettings.libraryPageSize() > 0) {
+                        query.StartIndex += query.Limit;
+                    }
+                    reloadItems(tabContent);
                 }
 
-                if (userSettings.libraryPageSize() > 0) {
-                    query.StartIndex += query.Limit;
+                function onPreviousPageClick() {
+                    if (isLoading) {
+                        return;
+                    }
+
+                    if (userSettings.libraryPageSize() > 0) {
+                        query.StartIndex = Math.max(0, query.StartIndex - query.Limit);
+                    }
+                    reloadItems(tabContent);
                 }
-                reloadItems(tabContent);
-            }
 
-            function onPreviousPageClick() {
-                if (isLoading) {
-                    return;
+                window.scrollTo(0, 0);
+                const pagingHtml = libraryBrowser.getQueryPagingHtml({
+                    startIndex: query.StartIndex,
+                    limit: query.Limit,
+                    totalRecordCount: result.TotalRecordCount,
+                    showLimit: false,
+                    updatePageSizeSetting: false,
+                    addLayoutButton: false,
+                    sortButton: false,
+                    filterButton: false
+                });
+                const html = listView.getListViewHtml({
+                    items: result.Items,
+                    action: 'playallfromhere',
+                    smallIcon: true,
+                    artist: true,
+                    addToListButton: true
+                });
+                let elems = tabContent.querySelectorAll('.paging');
+
+                for (let i = 0, length = elems.length; i < length; i++) {
+                    elems[i].innerHTML = pagingHtml;
                 }
 
-                if (userSettings.libraryPageSize() > 0) {
-                    query.StartIndex = Math.max(0, query.StartIndex - query.Limit);
+                elems = tabContent.querySelectorAll('.btnNextPage');
+                for (let i = 0, length = elems.length; i < length; i++) {
+                    elems[i].addEventListener('click', onNextPageClick);
                 }
-                reloadItems(tabContent);
+
+                elems = tabContent.querySelectorAll('.btnPreviousPage');
+                for (let i = 0, length = elems.length; i < length; i++) {
+                    elems[i].addEventListener('click', onPreviousPageClick);
+                }
+
+                const itemsContainer = tabContent.querySelector('.itemsContainer');
+                itemsContainer.innerHTML = html;
+                imageLoader.lazyChildren(itemsContainer);
+                userSettings.saveQuerySettings(getSavedQueryKey(), query);
+
+                tabContent.querySelector('.btnShuffle').classList.toggle('hide', result.TotalRecordCount < 1);
+
+                loadDynamicModule(() => import('../../components/autoFocuser'),
+                    '../../components/autoFocuser').then(({ default: autoFocuser }) => {
+                    autoFocuser.autoFocus(page);
+                });
+            },
+            retry: () => reloadItems(tabContent),
+            release: () => {
+                isLoading = false;
             }
-
-            window.scrollTo(0, 0);
-            const pagingHtml = libraryBrowser.getQueryPagingHtml({
-                startIndex: query.StartIndex,
-                limit: query.Limit,
-                totalRecordCount: result.TotalRecordCount,
-                showLimit: false,
-                updatePageSizeSetting: false,
-                addLayoutButton: false,
-                sortButton: false,
-                filterButton: false
-            });
-            const html = listView.getListViewHtml({
-                items: result.Items,
-                action: 'playallfromhere',
-                smallIcon: true,
-                artist: true,
-                addToListButton: true
-            });
-            let elems = tabContent.querySelectorAll('.paging');
-
-            for (let i = 0, length = elems.length; i < length; i++) {
-                elems[i].innerHTML = pagingHtml;
-            }
-
-            elems = tabContent.querySelectorAll('.btnNextPage');
-            for (let i = 0, length = elems.length; i < length; i++) {
-                elems[i].addEventListener('click', onNextPageClick);
-            }
-
-            elems = tabContent.querySelectorAll('.btnPreviousPage');
-            for (let i = 0, length = elems.length; i < length; i++) {
-                elems[i].addEventListener('click', onPreviousPageClick);
-            }
-
-            const itemsContainer = tabContent.querySelector('.itemsContainer');
-            itemsContainer.innerHTML = html;
-            imageLoader.lazyChildren(itemsContainer);
-            userSettings.saveQuerySettings(getSavedQueryKey(), query);
-
-            tabContent.querySelector('.btnShuffle').classList.toggle('hide', result.TotalRecordCount < 1);
-
-            loading.hide();
-            isLoading = false;
-
-            loadDynamicModule(() => import('../../components/autoFocuser'),
-                '../../components/autoFocuser').then(({ default: autoFocuser }) => {
-                autoFocuser.autoFocus(page);
-            });
         });
     }
 

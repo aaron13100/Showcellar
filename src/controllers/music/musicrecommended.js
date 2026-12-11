@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09, 2026-12-04.
+// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09, 2026-12-04, 2026-12-11.
 import cardBuilder from 'components/cardbuilder/cardBuilder';
 import imageLoader from 'components/images/imageLoader';
 import layoutManager from 'components/layoutManager';
@@ -21,6 +21,8 @@ import 'elements/emby-button/emby-button';
 import 'styles/flexstyles.scss';
 import 'styles/scrollstyles.scss';
 import { loadDynamicModule } from 'utils/dynamicImport';
+import { loadView } from 'components/viewLoad/viewLoad';
+import favoriteItems from 'components/favoriteitems';
 
 function itemsPerRow() {
     const screenWidth = dom.getWindowSize().innerWidth;
@@ -45,7 +47,6 @@ function enableScrollX() {
 }
 
 function loadLatest(page, parentId) {
-    loading.show();
     const userId = ApiClient.getCurrentUserId();
     const options = {
         IncludeItemTypes: 'Audio',
@@ -56,7 +57,7 @@ function loadLatest(page, parentId) {
         EnableImageTypes: 'Primary,Backdrop,Banner,Thumb',
         EnableTotalRecordCount: false
     };
-    ApiClient.getJSON(ApiClient.getUrl('Users/' + userId + '/Items/Latest', options)).then(function (items) {
+    return ApiClient.getJSON(ApiClient.getUrl('Users/' + userId + '/Items/Latest', options)).then(function (items) {
         const elem = page.querySelector('#recentlyAddedSongs');
         elem.innerHTML = cardBuilder.getCardsHtml({
             items: items,
@@ -73,7 +74,6 @@ function loadLatest(page, parentId) {
             coverImage: true
         });
         imageLoader.lazyChildren(elem);
-        loading.hide();
 
         loadDynamicModule(() => import('../../components/autoFocuser'),
             '../../components/autoFocuser').then(({ default: autoFocuser }) => {
@@ -96,7 +96,7 @@ function loadRecentlyPlayed(page, parentId) {
         EnableImageTypes: 'Primary,Backdrop,Banner,Thumb',
         EnableTotalRecordCount: false
     };
-    ApiClient.getItems(ApiClient.getCurrentUserId(), options).then(function (result) {
+    return ApiClient.getItems(ApiClient.getCurrentUserId(), options).then(function (result) {
         const elem = page.querySelector('#recentlyPlayed');
 
         if (result.Items.length) {
@@ -138,7 +138,7 @@ function loadFrequentlyPlayed(page, parentId) {
         EnableImageTypes: 'Primary,Backdrop,Banner,Thumb',
         EnableTotalRecordCount: false
     };
-    ApiClient.getItems(ApiClient.getCurrentUserId(), options).then(function (result) {
+    return ApiClient.getItems(ApiClient.getCurrentUserId(), options).then(function (result) {
         const elem = page.querySelector('#topPlayed');
 
         if (result.Items.length) {
@@ -168,13 +168,16 @@ function loadFrequentlyPlayed(page, parentId) {
 
 function loadSuggestionsTab(page, tabContent, parentId) {
     console.debug('loadSuggestionsTab');
-    loadLatest(tabContent, parentId);
-    loadRecentlyPlayed(tabContent, parentId);
-    loadFrequentlyPlayed(tabContent, parentId);
-
-    loadDynamicModule(() => import('../../components/favoriteitems'),
-        '../../components/favoriteitems').then(({ default: favoriteItems }) => {
-        favoriteItems.render(tabContent, ApiClient.getCurrentUserId(), parentId, ['favoriteArtists', 'favoriteAlbums', 'favoriteSongs']);
+    loading.show();
+    loadView({
+        view: tabContent,
+        request: Promise.all([
+            loadLatest(tabContent, parentId),
+            loadRecentlyPlayed(tabContent, parentId),
+            loadFrequentlyPlayed(tabContent, parentId),
+            favoriteItems.render(tabContent, ApiClient.getCurrentUserId(), parentId, ['favoriteArtists', 'favoriteAlbums', 'favoriteSongs'])
+        ]),
+        retry: () => loadSuggestionsTab(page, tabContent, parentId)
     });
 }
 
@@ -223,7 +226,6 @@ function getDefaultTabIndex(folderId) {
 
 export default function (view, params) {
     function reload() {
-        loading.show();
         const tabContent = view.querySelector(".pageTabContent[data-index='" + suggestionsTabIndex + "']");
         loadSuggestionsTab(view, tabContent, params.topParentId);
     }

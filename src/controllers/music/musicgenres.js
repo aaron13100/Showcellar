@@ -1,9 +1,10 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09.
+// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09, 2026-12-11.
 import * as userSettings from '../../scripts/settings/userSettings';
 import cardBuilder from '../../components/cardbuilder/cardBuilder';
 import imageLoader from '../../components/images/imageLoader';
 import loading from '../../components/loading/loading';
 import { loadDynamicModule } from 'utils/dynamicImport';
+import { loadView } from 'components/viewLoad/viewLoad';
 
 export default function (view, params, tabContent) {
     function getPageData() {
@@ -44,65 +45,69 @@ export default function (view, params, tabContent) {
 
     const reloadItems = (context, promise) => {
         const query = getQuery();
-        promise.then((result) => {
-            let html = '';
-            const viewStyle = this.getCurrentViewStyle();
+        loadView({
+            view: context,
+            request: promise,
+            render: (result) => {
+                let html = '';
+                const viewStyle = this.getCurrentViewStyle();
 
-            if (viewStyle == 'Thumb') {
-                html = cardBuilder.getCardsHtml({
-                    items: result.Items,
-                    shape: 'backdrop',
-                    preferThumb: true,
-                    context: 'music',
-                    centerText: true,
-                    overlayMoreButton: true,
-                    showTitle: true
-                });
-            } else if (viewStyle == 'ThumbCard') {
-                html = cardBuilder.getCardsHtml({
-                    items: result.Items,
-                    shape: 'backdrop',
-                    preferThumb: true,
-                    context: 'music',
-                    cardLayout: true,
-                    showTitle: true
-                });
-            } else if (viewStyle == 'PosterCard') {
-                html = cardBuilder.getCardsHtml({
-                    items: result.Items,
-                    shape: 'auto',
-                    context: 'music',
-                    cardLayout: true,
-                    showTitle: true
-                });
-            } else if (viewStyle == 'Poster') {
-                html = cardBuilder.getCardsHtml({
-                    items: result.Items,
-                    shape: 'auto',
-                    context: 'music',
-                    centerText: true,
-                    overlayMoreButton: true,
-                    showTitle: true
-                });
-            }
+                if (viewStyle == 'Thumb') {
+                    html = cardBuilder.getCardsHtml({
+                        items: result.Items,
+                        shape: 'backdrop',
+                        preferThumb: true,
+                        context: 'music',
+                        centerText: true,
+                        overlayMoreButton: true,
+                        showTitle: true
+                    });
+                } else if (viewStyle == 'ThumbCard') {
+                    html = cardBuilder.getCardsHtml({
+                        items: result.Items,
+                        shape: 'backdrop',
+                        preferThumb: true,
+                        context: 'music',
+                        cardLayout: true,
+                        showTitle: true
+                    });
+                } else if (viewStyle == 'PosterCard') {
+                    html = cardBuilder.getCardsHtml({
+                        items: result.Items,
+                        shape: 'auto',
+                        context: 'music',
+                        cardLayout: true,
+                        showTitle: true
+                    });
+                } else if (viewStyle == 'Poster') {
+                    html = cardBuilder.getCardsHtml({
+                        items: result.Items,
+                        shape: 'auto',
+                        context: 'music',
+                        centerText: true,
+                        overlayMoreButton: true,
+                        showTitle: true
+                    });
+                }
 
-            const elem = context.querySelector('#items');
-            elem.innerHTML = html;
-            imageLoader.lazyChildren(elem);
-            userSettings.saveQuerySettings(getSavedQueryKey(), query);
-            loading.hide();
+                const elem = context.querySelector('#items');
+                elem.innerHTML = html;
+                imageLoader.lazyChildren(elem);
+                userSettings.saveQuerySettings(getSavedQueryKey(), query);
 
-            loadDynamicModule(() => import('../../components/autoFocuser'),
-                '../../components/autoFocuser').then(({ default: autoFocuser }) => {
-                autoFocuser.autoFocus(context);
-            });
+                loadDynamicModule(() => import('../../components/autoFocuser'),
+                    '../../components/autoFocuser').then(({ default: autoFocuser }) => {
+                    autoFocuser.autoFocus(context);
+                });
+            },
+            retry: () => fullyReload()
         });
     };
 
-    function fullyReload() {
+    const fullyReload = () => {
         this.preRender();
         this.renderTab();
-    }
+    };
 
     const data = {};
 
