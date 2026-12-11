@@ -1,16 +1,17 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-08-03, 2026-09-09.
+// SlopTank modification notice: added or changed by SlopTank on 2026-08-03, 2026-09-09, 2026-12-11.
 import type { BaseItemDto, CreateUserByName } from '@jellyfin/sdk/lib/generated-client';
 import React, { useCallback, useEffect, useState, useRef } from 'react';
 
 import globalize from '../../../../lib/globalize';
 import loading from '../../../../components/loading/loading';
+import { showActionError } from 'components/actionFailure/actionFailure';
+import { loadView } from 'components/viewLoad/viewLoad';
 import SectionTitleContainer from '../../../../elements/SectionTitleContainer';
 import Input from '../../../../elements/emby-input/Input';
 import Button from '../../../../elements/emby-button/Button';
 import AccessContainer from '../../../../components/dashboard/users/AccessContainer';
 import CheckBoxElement from '../../../../elements/CheckBoxElement';
 import Page from '../../../../components/Page';
-import Toast from 'apps/dashboard/components/Toast';
 
 import { useLibraryMediaFolders } from 'apps/dashboard/features/users/api/useLibraryMediaFolders';
 import { useChannels } from 'apps/dashboard/features/users/api/useChannels';
@@ -27,14 +28,11 @@ const UserNew = () => {
     const navigate = useNavigate();
     const [ channelsItems, setChannelsItems ] = useState<ItemsArr[]>([]);
     const [ mediaFoldersItems, setMediaFoldersItems ] = useState<ItemsArr[]>([]);
-    const [ isErrorToastOpen, setIsErrorToastOpen ] = useState(false);
     const element = useRef<HTMLDivElement>(null);
 
-    const handleToastClose = useCallback(() => {
-        setIsErrorToastOpen(false);
-    }, []);
-    const { data: mediaFolders, isSuccess: isMediaFoldersSuccess } = useLibraryMediaFolders();
-    const { data: channels, isSuccess: isChannelsSuccess } = useChannels();
+    const { data: mediaFolders, isSuccess: isMediaFoldersSuccess, error: mediaFoldersError, refetch: refetchMediaFolders } = useLibraryMediaFolders();
+    const { data: channels, isSuccess: isChannelsSuccess, error: channelsError, refetch: refetchChannels } = useChannels();
+    const loadError = mediaFoldersError || channelsError;
 
     const createUser = useCreateUser();
     const updateUserPolicy = useUpdateUserPolicy();
@@ -107,11 +105,24 @@ const UserNew = () => {
     }, [loadChannels, loadMediaFolders, mediaFolders, channels]);
 
     useEffect(() => {
+        const page = element.current;
+
+        if (page && loadError) {
+            void loadView({
+                view: page,
+                form: page.querySelector('.newUserProfileForm'),
+                request: Promise.reject(loadError),
+                retry: () => Promise.all([ refetchMediaFolders(), refetchChannels() ])
+            });
+            return;
+        }
+
         loading.show();
         if (isMediaFoldersSuccess && isChannelsSuccess) {
+            page?.querySelector('.newUserProfileForm')?.removeAttribute('hidden');
             loadUser();
         }
-    }, [loadUser, isMediaFoldersSuccess, isChannelsSuccess]);
+    }, [loadUser, isMediaFoldersSuccess, isChannelsSuccess, loadError, refetchMediaFolders, refetchChannels]);
 
     useEffect(() => {
         const page = element.current;
@@ -163,12 +174,10 @@ const UserNew = () => {
                         onSuccess: () => {
                             navigate(`/web/dashboard/users/profile?userId=${user.Id}`);
                         },
-                        onError: () => {
-                            console.error('[usernew] failed to update user policy');
-                            setIsErrorToastOpen(true);
-                        }
+                        onError: error => showActionError(error)
                     });
-                }
+                },
+                onError: error => showActionError(error)
             });
         };
 
@@ -212,11 +221,6 @@ const UserNew = () => {
             id='newUserPage'
             className='mainAnimatedPage type-interior'
         >
-            <Toast
-                open={isErrorToastOpen}
-                onClose={handleToastClose}
-                message={globalize.translate('ErrorDefault')}
-            />
             <div ref={element} className='content-primary'>
                 <div className='verticalSection'>
                     <SectionTitleContainer

@@ -1,3 +1,4 @@
+// SlopTank modification notice: added or changed by SlopTank on 2026-12-11.
 import React from 'react';
 
 import globalize from 'lib/globalize';
@@ -12,6 +13,7 @@ import FormControlLabel from '@mui/material/FormControlLabel';
 import FormControl from '@mui/material/FormControl';
 import Checkbox from '@mui/material/Checkbox';
 import Loading from 'components/loading/LoadingComponent';
+import ViewLoadFailure from 'components/viewLoad/ViewLoadFailure';
 import FormHelperText from '@mui/material/FormHelperText';
 import MenuItem from '@mui/material/MenuItem';
 import TextField from '@mui/material/TextField';
@@ -63,8 +65,12 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 export const Component = () => {
     const navigation = useNavigation();
     const actionData = useActionData() as ActionData | undefined;
-    const { data: defaultConfig, isPending } = useConfiguration();
+    const { data: defaultConfig, isPending, error, refetch } = useConfiguration();
     const isSubmitting = navigation.state === 'submitting';
+
+    if (!defaultConfig && error) {
+        return <ViewLoadFailure error={error} retry={refetch} />;
+    }
 
     if (!defaultConfig || isPending) {
         return <Loading />;

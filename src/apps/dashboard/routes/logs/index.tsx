@@ -1,6 +1,8 @@
+// SlopTank modification notice: added or changed by SlopTank on 2026-12-11.
 import React, { ChangeEvent, useCallback, useEffect, useState } from 'react';
 import { getConfigurationApi } from '@jellyfin/sdk/lib/utils/api/configuration-api';
 import Loading from 'components/loading/LoadingComponent';
+import ViewLoadFailure from 'components/viewLoad/ViewLoadFailure';
 import Page from 'components/Page';
 import globalize from 'lib/globalize';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
@@ -47,8 +49,8 @@ export const Component = () => {
     const actionData = useActionData() as ActionData | undefined;
     const isSubmitting = navigation.state === 'submitting';
 
-    const { isPending: isLogEntriesPending, data: logs } = useServerLogs();
-    const { isPending: isConfigurationPending, data: defaultConfiguration } = useConfiguration();
+    const { isPending: isLogEntriesPending, data: logs, error: logsError, refetch: refetchLogs } = useServerLogs();
+    const { isPending: isConfigurationPending, data: defaultConfiguration, error: configurationError, refetch: refetchConfiguration } = useConfiguration();
     const [ loading, setLoading ] = useState(true);
     const [ configuration, setConfiguration ] = useState<ServerConfiguration>( {} );
 
@@ -72,6 +74,11 @@ export const Component = () => {
             SlowResponseThresholdMs: parseInt(event.target.value, 10)
         });
     }, [configuration]);
+
+    const loadError = (!logs && logsError) || (!defaultConfiguration && configurationError);
+    if (loadError) {
+        return <ViewLoadFailure error={loadError} retry={() => Promise.all([ refetchLogs(), refetchConfiguration() ])} />;
+    }
 
     if (isLogEntriesPending || isConfigurationPending || loading || !logs) {
         return <Loading />;

@@ -1,9 +1,11 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09.
+// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09, 2026-12-11.
 import type { BaseItemDto, DeviceInfoDto, UserDto } from '@jellyfin/sdk/lib/generated-client';
 import React, { useCallback, useEffect, useState, useRef, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
 import loading from '../../../../components/loading/loading';
+import { showActionError } from 'components/actionFailure/actionFailure';
+import { loadView } from 'components/viewLoad/viewLoad';
 import globalize from '../../../../lib/globalize';
 import SectionTabs from '../../../../components/dashboard/users/SectionTabs';
 import Button from '../../../../elements/emby-button/Button';
@@ -148,6 +150,13 @@ const UserLibraryAccess = () => {
     }, [loadChannels, loadDevices, loadMediaFolders]);
 
     const loadData = useCallback(() => {
+        const page = element.current;
+
+        if (!page) {
+            console.error('[userlibraryaccess] Unexpected null page reference');
+            return;
+        }
+
         loading.show();
         const promise1 = userId ? window.ApiClient.getUser(userId) : Promise.resolve({ Configuration: {} });
         const promise2 = window.ApiClient.getJSON(window.ApiClient.getUrl('Library/MediaFolders', {
@@ -155,10 +164,12 @@ const UserLibraryAccess = () => {
         }));
         const promise3 = window.ApiClient.getJSON(window.ApiClient.getUrl('Channels'));
         const promise4 = window.ApiClient.getJSON(window.ApiClient.getUrl('Devices'));
-        Promise.all([promise1, promise2, promise3, promise4]).then(function (responses) {
-            loadUser(responses[0], responses[1].Items, responses[2].Items, responses[3].Items);
-        }).catch(err => {
-            console.error('[userlibraryaccess] failed to load data', err);
+        void loadView({
+            view: page,
+            form: page.querySelector('.userLibraryAccessForm'),
+            request: Promise.all([promise1, promise2, promise3, promise4]),
+            render: responses => loadUser(responses[0], responses[1].Items, responses[2].Items, responses[3].Items),
+            retry: () => loadData()
         });
     }, [loadUser, userId]);
 
@@ -179,11 +190,9 @@ const UserLibraryAccess = () => {
             }
 
             loading.show();
-            window.ApiClient.getUser(userId).then(function (result) {
-                saveUser(result);
-            }).catch(err => {
-                console.error('[userlibraryaccess] failed to fetch user', err);
-            });
+            window.ApiClient.getUser(userId)
+                .then(result => saveUser(result))
+                .catch(showActionError);
             e.preventDefault();
             e.stopPropagation();
             return false;
@@ -218,10 +227,8 @@ const UserLibraryAccess = () => {
             });
             user.Policy.BlockedChannels = null;
             user.Policy.BlockedMediaFolders = null;
-            window.ApiClient.updateUserPolicy(user.Id, user.Policy).then(function () {
+            return window.ApiClient.updateUserPolicy(user.Id, user.Policy).then(function () {
                 onSaveComplete();
-            }).catch(err => {
-                console.error('[userlibraryaccess] failed to update user policy', err);
             });
         };
 

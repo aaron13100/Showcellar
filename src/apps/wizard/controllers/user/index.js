@@ -1,4 +1,7 @@
+// SlopTank modification notice: added or changed by SlopTank on 2026-12-11.
+import { showActionError } from 'components/actionFailure/actionFailure';
 import loading from 'components/loading/loading';
+import { loadView } from 'components/viewLoad/viewLoad';
 import toast from 'components/toast/toast';
 import globalize from 'lib/globalize';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
@@ -21,13 +24,6 @@ function onUpdateUserComplete(result) {
     nextWizardPage();
 }
 
-async function onUpdateUserError(result) {
-    const message = await result.text();
-    console.warn('[Wizard > User] user update failed:', message);
-    toast(globalize.translate('ErrorDefault'));
-    loading.hide();
-}
-
 function submit(form) {
     loading.show();
     const apiClient = ServerConnections.currentApiClient();
@@ -42,7 +38,7 @@ function submit(form) {
             contentType: 'application/json'
         })
         .then(onUpdateUserComplete)
-        .catch(onUpdateUserError);
+        .catch(showActionError);
 }
 
 function onSubmit(e) {
@@ -62,10 +58,14 @@ function onViewShow() {
     loading.show();
     const page = this;
     const apiClient = ServerConnections.currentApiClient();
-    apiClient.getJSON(apiClient.getUrl('Startup/User')).then(function (user) {
-        page.querySelector('#txtUsername').value = user.Name || '';
-        page.querySelector('#txtManualPassword').value = user.Password || '';
-        loading.hide();
+    loadView({
+        view: page.querySelector('.wizardUserForm').parentElement,
+        request: apiClient.getJSON(apiClient.getUrl('Startup/User')),
+        render: user => {
+            page.querySelector('#txtUsername').value = user.Name || '';
+            page.querySelector('#txtManualPassword').value = user.Password || '';
+        },
+        retry: () => onViewShow.call(page)
     });
 }
 

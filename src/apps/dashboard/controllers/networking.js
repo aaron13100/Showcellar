@@ -1,5 +1,7 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09.
+// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09, 2026-12-11.
 import loading from 'components/loading/loading';
+import { showActionError } from 'components/actionFailure/actionFailure';
+import { loadView } from 'components/viewLoad/viewLoad';
 import globalize from 'lib/globalize';
 import 'elements/emby-checkbox/emby-checkbox';
 import 'elements/emby-select/emby-select';
@@ -62,8 +64,8 @@ function onSubmit(e) {
                 config.AutoDiscovery = form.querySelector('#chkAutodiscovery').checked;
                 config.EnableIPv6 = form.querySelector('#chkEnableIP6').checked;
                 config.EnableIPv4 = form.querySelector('#chkEnableIP4').checked;
-                ApiClient.updateNamedConfiguration('network', config).then(Dashboard.processServerConfigurationUpdateResult, Dashboard.processErrorResponse);
-            });
+                return ApiClient.updateNamedConfiguration('network', config).then(Dashboard.processServerConfigurationUpdateResult);
+            }).catch(showActionError);
         });
     });
     e.preventDefault();
@@ -179,11 +181,17 @@ export default function (view) {
         });
     });
     view.querySelector('.dashboardHostingForm').addEventListener('submit', onSubmit);
-    view.addEventListener('viewshow', function () {
+    function load() {
+        const form = view.querySelector('.dashboardHostingForm');
         loading.show();
-        ApiClient.getNamedConfiguration('network').then(function (config) {
-            loadPage(view, config);
+        loadView({
+            view: form.parentElement,
+            form,
+            request: ApiClient.getNamedConfiguration('network'),
+            render: config => loadPage(view, config),
+            retry: load
         });
-    });
+    }
+    view.addEventListener('viewshow', load);
 }
 

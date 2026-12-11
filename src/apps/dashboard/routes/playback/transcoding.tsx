@@ -1,3 +1,4 @@
+// SlopTank modification notice: added or changed by SlopTank on 2026-12-11.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
 import TextField from '@mui/material/TextField';
@@ -7,6 +8,7 @@ import Page from 'components/Page';
 import globalize from 'lib/globalize';
 import Stack from '@mui/material/Stack';
 import Loading from 'components/loading/LoadingComponent';
+import ViewLoadFailure from 'components/viewLoad/ViewLoadFailure';
 import MenuItem from '@mui/material/MenuItem';
 import FormGroup from '@mui/material/FormGroup';
 import Checkbox from '@mui/material/Checkbox';
@@ -51,7 +53,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 };
 
 export const Component = () => {
-    const { data: initialConfig, isPending, isError } = useNamedConfiguration<EncodingOptions>(CONFIG_KEY);
+    const { data: initialConfig, isPending, isError, error, refetch } = useNamedConfiguration<EncodingOptions>(CONFIG_KEY);
     const [ config, setConfig ] = useState<EncodingOptions | null>(null);
     const navigation = useNavigation();
     const actionData = useActionData() as ActionData | undefined;
@@ -154,6 +156,8 @@ export const Component = () => {
     const availableCodecs = useMemo(() => (
         CODECS.filter(codec => codec.types.includes(hardwareAccelType))
     ), [hardwareAccelType]);
+
+    if (isError && !config) return <ViewLoadFailure error={error} retry={refetch} />;
 
     if (isPending || !config) return <Loading />;
 

@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-08-03, 2026-09-08, 2026-09-09.
+// SlopTank modification notice: added or changed by SlopTank on 2026-08-03, 2026-09-08, 2026-09-09, 2026-12-11.
 import type { BaseItemDto, NameIdPair, SyncPlayUserAccessType, UserDto } from '@jellyfin/sdk/lib/generated-client';
 import escapeHTML from 'escape-html';
 import React, { useCallback, useEffect, useState, useRef, useMemo } from 'react';
@@ -12,6 +12,7 @@ import Input from '../../../../elements/emby-input/Input';
 import SectionTitleContainer from '../../../../elements/SectionTitleContainer';
 import SectionTabs from '../../../../components/dashboard/users/SectionTabs';
 import loading from '../../../../components/loading/loading';
+import { showActionError } from 'components/actionFailure/actionFailure';
 import SelectElement from '../../../../elements/SelectElement';
 import Page from '../../../../components/Page';
 import { useUser } from 'apps/dashboard/features/users/api/useUser';
@@ -268,10 +269,12 @@ const UserEdit = () => {
                                 navigate('/web/dashboard/users', {
                                     state: { openSavedToast: true }
                                 });
-                            }
+                            },
+                            onError: error => showActionError(error)
                         });
                     }
-                }
+                },
+                onError: error => showActionError(error)
             });
         };
 

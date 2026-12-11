@@ -1,4 +1,7 @@
+// SlopTank modification notice: added or changed by SlopTank on 2026-12-11.
+import { showActionError } from 'components/actionFailure/actionFailure';
 import loading from 'components/loading/loading';
+import { loadView } from 'components/viewLoad/viewLoad';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 import Dashboard from 'utils/dashboard';
 
@@ -12,7 +15,7 @@ function save(page) {
     apiClient.getJSON(apiClient.getUrl('Startup/Configuration')).then(function (config) {
         config.PreferredMetadataLanguage = page.querySelector('#selectLanguage').value;
         config.MetadataCountryCode = page.querySelector('#selectCountry').value;
-        apiClient.ajax({
+        return apiClient.ajax({
             type: 'POST',
             data: JSON.stringify(config),
             url: apiClient.getUrl('Startup/Configuration'),
@@ -21,7 +24,7 @@ function save(page) {
             loading.hide();
             navigateToNextPage();
         });
-    });
+    }).catch(showActionError);
 }
 
 function populateLanguages(select, languages) {
@@ -62,8 +65,12 @@ function reload(page) {
     const promise1 = apiClient.getJSON(apiClient.getUrl('Startup/Configuration'));
     const promise2 = apiClient.getCultures();
     const promise3 = apiClient.getCountries();
-    Promise.all([promise1, promise2, promise3]).then(function (responses) {
-        reloadData(page, responses[0], responses[1], responses[2]);
+    loadView({
+        view: page.querySelector('.wizardSettingsForm').parentElement,
+        form: page.querySelector('.wizardSettingsForm'),
+        request: Promise.all([promise1, promise2, promise3]),
+        render: responses => reloadData(page, responses[0], responses[1], responses[2]),
+        retry: () => reload(page)
     });
 }
 

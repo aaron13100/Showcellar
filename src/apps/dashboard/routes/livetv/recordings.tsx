@@ -1,3 +1,4 @@
+// SlopTank modification notice: added or changed by SlopTank on 2026-12-11.
 import React, { useCallback, useEffect, useState } from 'react';
 import Box from '@mui/material/Box';
 import MenuItem from '@mui/material/MenuItem';
@@ -10,6 +11,7 @@ import globalize from 'lib/globalize';
 import { ActionFunctionArgs, Form, useActionData, useNavigation, useSubmit } from 'react-router-dom';
 import type { LiveTvOptions } from '@jellyfin/sdk/lib/generated-client/models/live-tv-options';
 import Loading from 'components/loading/LoadingComponent';
+import ViewLoadFailure from 'components/viewLoad/ViewLoadFailure';
 import Alert from '@mui/material/Alert';
 import InputAdornment from '@mui/material/InputAdornment';
 import IconButton from '@mui/material/IconButton';
@@ -48,7 +50,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 export const Component = () => {
     const navigation = useNavigation();
     const actionData = useActionData() as ActionData | undefined;
-    const { data: initialConfig, isPending, isError } = useNamedConfiguration<LiveTvOptions>(CONFIG_KEY);
+    const { data: initialConfig, isPending, isError, error, refetch } = useNamedConfiguration<LiveTvOptions>(CONFIG_KEY);
     const [ config, setConfig ] = useState<LiveTvOptions | null>(null);
     const [ prePaddingMinutes, setPrePaddingMinutes ] = useState('');
     const [ postPaddingMinutes, setPostPaddingMinutes ] = useState('');
@@ -178,6 +180,10 @@ export const Component = () => {
             );
         }
     }, [ config, submit ]);
+
+    if (isError && !config) {
+        return <ViewLoadFailure error={error} retry={refetch} />;
+    }
 
     if (isPending || !config) {
         return <Loading />;

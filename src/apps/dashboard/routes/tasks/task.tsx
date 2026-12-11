@@ -1,3 +1,4 @@
+// SlopTank modification notice: added or changed by SlopTank on 2026-12-11.
 import React, { useCallback, useMemo, useState } from 'react';
 import Page from 'components/Page';
 import { useParams } from 'react-router-dom';
@@ -11,6 +12,7 @@ import { useTheme } from '@mui/material/styles';
 import Tooltip from '@mui/material/Tooltip';
 import RemoveCircleIcon from '@mui/icons-material/RemoveCircle';
 import Loading from 'components/loading/LoadingComponent';
+import ViewLoadFailure from 'components/viewLoad/ViewLoadFailure';
 import { type MRT_ColumnDef, MRT_Table, type MRT_Theme, useMaterialReactTable } from 'material-react-table';
 import type { TaskTriggerInfo } from '@jellyfin/sdk/lib/generated-client/models/task-trigger-info';
 import globalize from '../../../../lib/globalize';
@@ -23,7 +25,7 @@ import NewTriggerForm from 'apps/dashboard/features/tasks/components/NewTriggerF
 export const Component = () => {
     const { id: taskId } = useParams();
     const updateTask = useUpdateTask();
-    const { data: task, isLoading } = useTask({ taskId: taskId || '' });
+    const { data: task, isLoading, error, refetch } = useTask({ taskId: taskId || '' });
     const [ isAddTriggerDialogOpen, setIsAddTriggerDialogOpen ] = useState(false);
     const [ isRemoveConfirmOpen, setIsRemoveConfirmOpen ] = useState(false);
     const [ pendingDeleteTrigger, setPendingDeleteTrigger ] = useState<TaskTriggerInfo | null>(null);
@@ -136,6 +138,10 @@ export const Component = () => {
             );
         }
     });
+
+    if (!task && error) {
+        return <ViewLoadFailure error={error} retry={refetch} />;
+    }
 
     if (isLoading || !task) {
         return <Loading />;

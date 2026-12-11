@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09.
+// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09, 2026-12-11.
 import type { AccessSchedule, ParentalRating, UserDto } from '@jellyfin/sdk/lib/generated-client';
 import { UnratedItem } from '@jellyfin/sdk/lib/generated-client/models/unrated-item';
 import { DynamicDayOfWeek } from '@jellyfin/sdk/lib/generated-client/models/dynamic-day-of-week';
@@ -13,6 +13,8 @@ import Button from '../../../../elements/emby-button/Button';
 import SectionTitleContainer from '../../../../elements/SectionTitleContainer';
 import SectionTabs from '../../../../components/dashboard/users/SectionTabs';
 import loading from '../../../../components/loading/loading';
+import { showActionError } from 'components/actionFailure/actionFailure';
+import { loadView } from 'components/viewLoad/viewLoad';
 import CheckBoxElement from '../../../../elements/CheckBoxElement';
 import SelectElement from '../../../../elements/SelectElement';
 import Page from '../../../../components/Page';
@@ -57,12 +59,9 @@ function handleSaveUser(
         userPolicy.AccessSchedules = getSchedulesFromPage();
         userPolicy.AllowedTags = getAllowedTagsFromPage();
         userPolicy.BlockedTags = getBlockedTagsFromPage();
-        ServerConnections.getCurrentApiClientAsync()
+        return ServerConnections.getCurrentApiClientAsync()
             .then(apiClient => apiClient.updateUserPolicy(userId, userPolicy))
-            .then(() => onSaveComplete())
-            .catch(err => {
-                console.error('[userparentalcontrol] failed to update user policy', err);
-            });
+            .then(() => onSaveComplete());
     };
 }
 
@@ -211,13 +210,22 @@ const UserParentalControl = () => {
             return;
         }
 
+        const page = element.current;
+
+        if (!page) {
+            console.error('[userparentalcontrol.loadData] Unexpected null page reference');
+            return;
+        }
+
         loading.show();
         const promise1 = window.ApiClient.getUser(userId);
         const promise2 = window.ApiClient.getParentalRatings();
-        Promise.all([promise1, promise2]).then(function (responses) {
-            loadUser(responses[0], responses[1]);
-        }).catch(err => {
-            console.error('[userparentalcontrol] failed to load data', err);
+        void loadView({
+            view: page,
+            form: page.querySelector('.userParentalControlForm'),
+            request: Promise.all([promise1, promise2]),
+            render: responses => loadUser(responses[0], responses[1]),
+            retry: () => loadData()
         });
     }, [loadUser, userId]);
 
@@ -320,11 +328,9 @@ const UserParentalControl = () => {
             }
 
             loading.show();
-            window.ApiClient.getUser(userId).then(function (result) {
-                saveUser(result);
-            }).catch(err => {
-                console.error('[userparentalcontrol] failed to fetch user', err);
-            });
+            window.ApiClient.getUser(userId)
+                .then(result => saveUser(result))
+                .catch(showActionError);
             e.preventDefault();
             e.stopPropagation();
             return false;

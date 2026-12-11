@@ -1,3 +1,5 @@
+// SlopTank modification notice: added or changed by SlopTank on 2026-12-11.
+import { showActionError } from 'components/actionFailure/actionFailure';
 import loading from 'components/loading/loading';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 import Dashboard from 'utils/dashboard';
@@ -21,7 +23,7 @@ function save(page) {
     }).then(function () {
         loading.hide();
         navigateToNextPage();
-    });
+    }).catch(showActionError);
 }
 
 function navigateToNextPage() {

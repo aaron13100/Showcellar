@@ -1,3 +1,4 @@
+// SlopTank modification notice: added or changed by SlopTank on 2026-12-11.
 import React from 'react';
 import Page from 'components/Page';
 import globalize from 'lib/globalize';
@@ -5,11 +6,16 @@ import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
 import { getCategories, getTasksByCategory } from '../../features/tasks/utils/tasks';
 import Loading from 'components/loading/LoadingComponent';
+import ViewLoadFailure from 'components/viewLoad/ViewLoadFailure';
 import Tasks from '../../features/tasks/components/Tasks';
 import useLiveTasks from 'apps/dashboard/features/tasks/hooks/useLiveTasks';
 
 export const Component = () => {
-    const { data: tasks, isPending } = useLiveTasks({ isHidden: false });
+    const { data: tasks, isPending, error, refetch } = useLiveTasks({ isHidden: false });
+
+    if (!tasks && error) {
+        return <ViewLoadFailure error={error} retry={refetch} />;
+    }
 
     if (isPending || !tasks) {
         return <Loading />;
