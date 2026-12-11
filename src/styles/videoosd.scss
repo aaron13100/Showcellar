@@ -1,32 +1,5 @@
-/* SlopTank modification notice: added or changed by SlopTank on 2026-07-19, 2026-07-26, 2026-08-01, 2026-09-09, 2026-09-23, 2026-09-29, 2026-11-01, 2026-11-15, 2026-12-04. */
+/* SlopTank modification notice: added or changed by SlopTank on 2026-07-19, 2026-07-26, 2026-08-01, 2026-09-09, 2026-09-23, 2026-09-29, 2026-11-01, 2026-11-15, 2026-12-04, 2026-12-11. */
 @use 'mixins' as *;
-
-// The now-playing label (bottom-left), shown only while the player controls
-// are visible (owner request 2026-09-28): the subtitle column is centered at
-// 70% of the viewport, so capping the label inside the left 15% gutter keeps
-// them from ever sharing pixels, however long the dialogue line.
-.persistentVideoTitle {
-    position: fixed;
-    bottom: max(0.4em, env(safe-area-inset-bottom));
-    left: max(0.75em, env(safe-area-inset-left));
-    display: block;
-    max-width: calc(15% - 1.5em);
-    margin: 0;
-    overflow-wrap: break-word;
-    font-size: 0.875rem;
-    font-weight: 400;
-    line-height: 1.35;
-    text-align: left;
-    color: rgba(255, 255, 255, 0.72);
-    text-shadow:
-        -1px -1px 1px #000,
-        1px -1px 1px #000,
-        -1px 1px 1px #000,
-        1px 1px 1px #000;
-    pointer-events: none;
-    user-select: none;
-    -webkit-touch-callout: none;
-}
 
 .chapterThumbTextContainer,
 .videoOsdBottom {
@@ -72,10 +45,21 @@
 
 .osdHeader .headerTop {
     pointer-events: all;
-    max-height: 3.5em;
 }
 
+// This is the only place the player names what is playing, so a long episode
+// name wraps and is shown whole. The library header's single fixed-height line
+// cut the first and last rows off on a phone.
 .osdHeader .pageTitle {
+    display: block;
+    height: auto;
+    line-height: 1.25;
+}
+
+// The backing behind the title, the same in every layout: white text has to
+// survive a bright frame.
+.osdHeader .pageTitle,
+.osdTitleBacking {
     padding: 0.15em 0.45em;
     border-radius: 0.25em;
     background-color: rgba(16, 16, 16, 0.68);
@@ -84,6 +68,16 @@
         1px -1px 1px #000,
         -1px 1px 1px #000,
         1px 1px 1px #000;
+}
+
+.osdTitleBacking {
+    display: inline-block;
+}
+
+@media all and (max-width: 40em) {
+    .osdHeader .pageTitle {
+        font-size: 1em;
+    }
 }
 
 .osdHeader .headerButton:not(.headerBackButton):not(.headerCastButton):not(.headerSyncButton) {

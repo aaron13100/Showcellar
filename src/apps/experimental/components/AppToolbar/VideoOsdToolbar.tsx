@@ -1,9 +1,10 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-08-12, 2026-09-09.
+// SlopTank modification notice: added or changed by SlopTank on 2026-08-12, 2026-09-09, 2026-12-11.
 import Box from '@mui/material/Box';
 import Fade from '@mui/material/Fade';
 import Typography from '@mui/material/Typography';
-import React, { useEffect, useRef, useState, type FC } from 'react';
+import React, { useEffect, useRef, useState, useSyncExternalStore, type FC } from 'react';
 
+import { getNowPlayingTitle, subscribeToNowPlayingTitle } from 'components/playback/nowPlayingTitle';
 import AppToolbar from 'components/toolbar/AppToolbar';
 import { EventType } from 'constants/eventType';
 import Events, { type Event } from 'utils/events';
@@ -26,13 +27,13 @@ import SyncPlayButton from './SyncPlayButton';
  * decided, from the URL, whether to draw the navigation one; the two got out
  * of step the moment a playing video's address canonicalized (2026-08-12).
  *
- * allow-no-test-found: e2e/video-osd-chrome.spec.ts drives this through the
- * real player, which is the only place the fade is observable.
+ * The fade is only observable in the real player: see
+ * e2e/video-osd-chrome.spec.ts.
  */
 const VideoOsdToolbar: FC = () => {
     const documentRef = useRef<Document>(document);
     const [ isVisible, setIsVisible ] = useState(true);
-    const [ videoTitle, setVideoTitle ] = useState<string>('');
+    const videoTitle = useSyncExternalStore(subscribeToNowPlayingTitle, getNowPlayingTitle);
 
     useEffect(() => {
         const doc = documentRef.current;
@@ -42,16 +43,10 @@ const VideoOsdToolbar: FC = () => {
             setIsVisible(isShowing);
         };
 
-        const onTitleChange = (_e: Event, title: string) => {
-            setVideoTitle(title);
-        };
-
         Events.on(doc, EventType.SHOW_VIDEO_OSD, onShowVideoOsd);
-        Events.on(doc, EventType.VIDEO_TITLE_CHANGE, onTitleChange);
 
         return () => {
             Events.off(doc, EventType.SHOW_VIDEO_OSD, onShowVideoOsd);
-            Events.off(doc, EventType.VIDEO_TITLE_CHANGE, onTitleChange);
         };
     }, []);
 
@@ -84,7 +79,19 @@ const VideoOsdToolbar: FC = () => {
                         </>
                     }
                 >
-                    <Typography>{videoTitle}</Typography>
+                    <Typography
+                        sx={{
+                            // Takes what the buttons leave and wraps inside
+                            // it. Sized to its text, a long name pushed itself
+                            // and the cast buttons onto rows of their own on a
+                            // phone.
+                            flex: '1000 1 0',
+                            minWidth: 0,
+                            paddingY: 0.5
+                        }}
+                    >
+                        {videoTitle && <span className='osdTitleBacking'>{videoTitle}</span>}
+                    </Typography>
                 </AppToolbar>
             </Box>
         </Fade>

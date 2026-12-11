@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-07-18, 2026-07-19, 2026-07-22, 2026-07-23, 2026-07-24, 2026-07-28, 2026-08-01, 2026-08-03, 2026-08-09, 2026-08-11, 2026-08-28, 2026-09-08, 2026-09-09, 2026-09-23, 2026-09-24, 2026-09-29, 2026-10-07, 2026-10-13, 2026-10-16, 2026-11-01, 2026-11-15, 2026-12-04, 2026-12-10.
+// SlopTank modification notice: added or changed by SlopTank on 2026-07-18, 2026-07-19, 2026-07-22, 2026-07-23, 2026-07-24, 2026-07-28, 2026-08-01, 2026-08-03, 2026-08-09, 2026-08-11, 2026-08-28, 2026-09-08, 2026-09-09, 2026-09-23, 2026-09-24, 2026-09-29, 2026-10-07, 2026-10-13, 2026-10-16, 2026-11-01, 2026-11-15, 2026-12-04, 2026-12-10, 2026-12-11.
 /**
  * Video OSD controller: the composition root for the video playback page.
  *
@@ -47,7 +47,6 @@ import { appRouter } from '../../../components/router/appRouter';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 import { setBackdropTransparency, TRANSPARENCY_LEVEL } from '../../../components/backdrop/backdrop';
 import SyncPlayIconControl from './SyncPlayIconControl';
-import PersistentTitleControl from './PersistentTitleControl';
 import { toApi } from '../../../utils/jellyfin-apiclient/compat';
 import { canonicalizeLegacyGuidRoute } from '../../../components/router/permalinkCanonicalizer';
 import { createPermalinkResume } from './permalinkResume';
@@ -393,6 +392,7 @@ export default function (view) {
         episodePlaybackMenu.close();
         upNextControl.reset();
         episodeContentEndRequests.reset();
+        nowPlayingDetails.releaseTitle();
         const player = currentPlayer;
 
         if (player) {
@@ -755,5 +755,4 @@ export default function (view) {
     view.querySelector('.btnUserRating').classList.remove('emby-button');
 
     new SyncPlayIconControl({ view, showOsd: osd.showOsd, hideOsd: osd.hideOsd }).bind();
-    new PersistentTitleControl({ view }).bind();
 }

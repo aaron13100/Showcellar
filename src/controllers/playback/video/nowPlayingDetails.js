@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-09-24, 2026-11-15, 2026-12-04.
+// SlopTank modification notice: added or changed by SlopTank on 2026-09-24, 2026-11-15, 2026-12-04, 2026-12-11.
 /**
  * Owns the now-playing header text and item-bound buttons: title and
  * document title, secondary media info, the rating button, and the
@@ -15,15 +15,20 @@ import mediaInfo from '../../../components/mediainfo/mediainfo';
 import itemHelper from '../../../components/itemHelper';
 import datetime from '../../../scripts/datetime';
 import LibraryMenu from '../../../scripts/libraryMenu';
-import Events from '../../../utils/events.ts';
-import { EventType } from 'constants/eventType';
+import { setNowPlayingTitle } from 'components/playback/nowPlayingTitle';
 
 /**
  * Creates the now-playing details controller.
  *
  * @param {object} options - Dependencies injected by video/index.js.
  * @param {HTMLElement} options.view - The video OSD view element.
- * @returns {object} { getDisplayItem, update, clear, destroy }
+ * @returns {{
+ *     getDisplayItem: (item: object) => Promise<object>,
+ *     update: (displayItem: object, item: object) => void,
+ *     clear: () => void,
+ *     releaseTitle: () => void,
+ *     destroy: () => void
+ * }} The controller.
  */
 export function createNowPlayingDetails(options) {
     const { view } = options;
@@ -88,7 +93,7 @@ export function createNowPlayingDetails(options) {
         }
 
         LibraryMenu.setTitle(title);
-        Events.trigger(document, EventType.VIDEO_TITLE_CHANGE, [ title ]);
+        setNowPlayingTitle(title);
 
         const documentTitle = parentName || (item ? item.Name : null);
 
@@ -153,7 +158,7 @@ export function createNowPlayingDetails(options) {
     function clear() {
         updateRecordingButton(null);
         LibraryMenu.setTitle('');
-        Events.trigger(document, EventType.VIDEO_TITLE_CHANGE, [ '' ]);
+        setNowPlayingTitle('');
         view.querySelector('.osdTitle').innerHTML = '';
 
         const secondaryMediaInfo = view.querySelector('.osdSecondaryMediaInfo');
@@ -165,6 +170,12 @@ export function createNowPlayingDetails(options) {
         btnUserRating.setItem(null);
     }
 
+    // For a view letting go of its player: the title outlives this view, so
+    // the next playback must not open under it.
+    function releaseTitle() {
+        setNowPlayingTitle('');
+    }
+
     function destroy() {
         if (recordingButtonManager) {
             recordingButtonManager.destroy();
@@ -172,5 +183,5 @@ export function createNowPlayingDetails(options) {
         }
     }
 
-    return { getDisplayItem, update, clear, destroy };
+    return { getDisplayItem, update, clear, releaseTitle, destroy };
 }
