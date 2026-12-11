@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09.
+// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09, 2026-12-11.
 import escapeHtml from 'escape-html';
 
 import { ItemAction } from 'constants/itemAction';
@@ -34,6 +34,8 @@ import 'webcomponents.js/webcomponents-lite';
 
 import template from './tvguide.template.html';
 import { loadDynamicModule } from 'utils/dynamicImport';
+import { loadView, showViewLoadError } from 'components/viewLoad/viewLoad';
+import { getGuideChannelQuery } from './guideChannelQuery';
 
 function showViewSettings(instance) {
     loadDynamicModule(() => import('./guide-settings'),
@@ -212,74 +214,22 @@ function Guide(options) {
         return date;
     }
 
-    function showLoading() {
-        loading.show();
-    }
-
-    function hideLoading() {
-        loading.hide();
-    }
-
     function reloadGuide(context, newStartDate, scrollToTimeMs, focusToTimeMs, startTimeOfDayMs, focusProgramOnRender) {
         const apiClient = ServerConnections.getApiClient(options.serverId);
-
-        const channelQuery = {
-
-            StartIndex: 0,
-            EnableFavoriteSorting: userSettings.get('livetv-favoritechannelsattop') !== 'false'
-        };
-
-        channelQuery.UserId = apiClient.getCurrentUserId();
 
         const channelLimit = 500;
         currentChannelLimit = channelLimit;
 
-        showLoading();
+        loading.show();
 
-        channelQuery.StartIndex = currentStartIndex;
-        channelQuery.Limit = channelLimit;
-        channelQuery.AddCurrentProgram = false;
-        channelQuery.EnableUserData = false;
-        channelQuery.EnableImageTypes = 'Primary';
-
-        const categories = self.categoryOptions.categories || [];
-        const displayMovieContent = !categories.length || categories.indexOf('movies') !== -1;
-        const displaySportsContent = !categories.length || categories.indexOf('sports') !== -1;
-        const displayNewsContent = !categories.length || categories.indexOf('news') !== -1;
-        const displayKidsContent = !categories.length || categories.indexOf('kids') !== -1;
-        const displaySeriesContent = !categories.length || categories.indexOf('series') !== -1;
-
-        if (displayMovieContent && displaySportsContent && displayNewsContent && displayKidsContent) {
-            channelQuery.IsMovie = null;
-            channelQuery.IsSports = null;
-            channelQuery.IsKids = null;
-            channelQuery.IsNews = null;
-            channelQuery.IsSeries = null;
-        } else {
-            if (displayNewsContent) {
-                channelQuery.IsNews = true;
-            }
-            if (displaySportsContent) {
-                channelQuery.IsSports = true;
-            }
-            if (displayKidsContent) {
-                channelQuery.IsKids = true;
-            }
-            if (displayMovieContent) {
-                channelQuery.IsMovie = true;
-            }
-            if (displaySeriesContent) {
-                channelQuery.IsSeries = true;
-            }
-        }
-
-        if (userSettings.get('livetv-channelorder') === 'DatePlayed') {
-            channelQuery.SortBy = 'DatePlayed';
-            channelQuery.SortOrder = 'Descending';
-        } else {
-            channelQuery.SortBy = null;
-            channelQuery.SortOrder = null;
-        }
+        const channelQuery = getGuideChannelQuery({
+            userId: apiClient.getCurrentUserId(),
+            startIndex: currentStartIndex,
+            limit: channelLimit,
+            categories: self.categoryOptions.categories,
+            favoritesAtTop: userSettings.get('livetv-favoritechannelsattop') !== 'false',
+            byDatePlayed: userSettings.get('livetv-channelorder') === 'DatePlayed'
+        });
 
         let date = newStartDate;
         // Add one second to avoid getting programs that are just ending
@@ -302,7 +252,7 @@ function Guide(options) {
             showEpisodeTitle: !layoutManager.tv
         };
 
-        apiClient.getLiveTvChannels(channelQuery).then(function (channelsResult) {
+        const request = apiClient.getLiveTvChannels(channelQuery).then(function (channelsResult) {
             const btnPreviousPage = context.querySelector('.btnPreviousPage');
             const btnNextPage = context.querySelector('.btnNextPage');
 
@@ -352,13 +302,17 @@ function Guide(options) {
                 programQuery.Fields = programFields.join('');
             }
 
-            apiClient.getLiveTvPrograms(programQuery).then(function (programsResult) {
+            return apiClient.getLiveTvPrograms(programQuery).then(function (programsResult) {
                 const guideOptions = { focusProgramOnRender, scrollToTimeMs, focusToTimeMs, startTimeOfDayMs };
 
                 renderGuide(context, date, channelsResult.Items, programsResult.Items, renderOptions, guideOptions, apiClient);
-
-                hideLoading();
             });
+        });
+
+        loadView({
+            view: context,
+            request,
+            retry: () => reloadGuide(context, newStartDate, scrollToTimeMs, focusToTimeMs, startTimeOfDayMs, focusProgramOnRender)
         });
     }
 
@@ -879,12 +833,16 @@ function Guide(options) {
     }
 
     function reloadPage(page) {
-        showLoading();
+        loading.show();
 
         const apiClient = ServerConnections.getApiClient(options.serverId);
 
+        // setDateRange goes on to reloadGuide, which then owns the spinner.
         apiClient.getLiveTvGuideInfo().then(function (guideInfo) {
             setDateRange(page, guideInfo);
+        }).catch(function (error) {
+            loading.hide();
+            return showViewLoadError(page, error, () => reloadPage(page));
         });
     }
 
