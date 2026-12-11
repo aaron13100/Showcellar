@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09.
+// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09, 2026-12-11.
 import cardBuilder from '../../components/cardbuilder/cardBuilder';
 import imageLoader from '../../components/images/imageLoader';
 import libraryBrowser from '../../scripts/libraryBrowser';
@@ -9,6 +9,7 @@ import { setFilterStatus } from 'components/filterdialog/filterIndicator';
 
 import '../../elements/emby-itemscontainer/emby-itemscontainer';
 import { loadDynamicModule } from 'utils/dynamicImport';
+import { loadView } from 'components/viewLoad/viewLoad';
 
 export default function (view, params, tabContent) {
     function getPageData() {
@@ -125,15 +126,21 @@ export default function (view, params, tabContent) {
 
         const apiClient = ApiClient;
         query.UserId = apiClient.getCurrentUserId();
-        return apiClient.getLiveTvChannels(query).then(function (result) {
-            renderChannels(context, result);
-            loading.hide();
-            isLoading = false;
+        return loadView({
+            view: context,
+            request: apiClient.getLiveTvChannels(query),
+            render: (result) => {
+                renderChannels(context, result);
 
-            loadDynamicModule(() => import('../../components/autoFocuser'),
-                '../../components/autoFocuser').then(({ default: autoFocuser }) => {
-                autoFocuser.autoFocus(context);
-            });
+                loadDynamicModule(() => import('../../components/autoFocuser'),
+                    '../../components/autoFocuser').then(({ default: autoFocuser }) => {
+                    autoFocuser.autoFocus(context);
+                });
+            },
+            retry: () => reloadItems(context),
+            release: () => {
+                isLoading = false;
+            }
         });
     }
 

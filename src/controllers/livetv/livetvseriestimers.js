@@ -1,8 +1,10 @@
+// SlopTank modification notice: added or changed by SlopTank on 2026-12-11.
 import cardBuilder from '../../components/cardbuilder/cardBuilder';
 import imageLoader from '../../components/images/imageLoader';
 import loading from '../../components/loading/loading';
 import '../../elements/emby-button/paper-icon-button-light';
 import '../../elements/emby-button/emby-button';
+import { loadView } from 'components/viewLoad/viewLoad';
 
 function renderTimers(context, timers) {
     const html = cardBuilder.getCardsHtml({
@@ -23,13 +25,17 @@ function renderTimers(context, timers) {
     const elem = context.querySelector('#items');
     elem.innerHTML = html;
     imageLoader.lazyChildren(elem);
-    loading.hide();
 }
 
-function reload(context, promise) {
+function reload(context, promise, retry) {
     loading.show();
-    promise.then(function (result) {
-        renderTimers(context, result.Items);
+    loadView({
+        view: context,
+        request: promise,
+        render: (result) => {
+            renderTimers(context, result.Items);
+        },
+        retry
     });
 }
 
@@ -47,6 +53,9 @@ export default function (view, params, tabContent) {
     };
 
     self.renderTab = function () {
-        reload(tabContent, timersPromise);
+        reload(tabContent, timersPromise, () => {
+            self.preRender();
+            self.renderTab();
+        });
     };
 }

@@ -1,3 +1,4 @@
+// SlopTank modification notice: added or changed by SlopTank on 2026-12-11.
 import cardBuilder from 'components/cardbuilder/cardBuilder';
 import imageLoader from 'components/images/imageLoader';
 import layoutManager from 'components/layoutManager';
@@ -8,6 +9,7 @@ import Dashboard from 'utils/dashboard';
 
 import 'elements/emby-button/emby-button';
 import 'elements/emby-itemscontainer/emby-itemscontainer';
+import { loadView } from 'components/viewLoad/viewLoad';
 
 function enableScrollX() {
     return !layoutManager.desktop;
@@ -53,7 +55,7 @@ function renderRecordings(elem, recordings, cardOptions) {
 }
 
 function renderActiveRecordings(context, promise) {
-    promise.then(function (result) {
+    return promise.then(function (result) {
         renderRecordings(context.querySelector('#activeRecordings'), result.Items, {
             shape: enableScrollX() ? 'autooverflow' : 'auto',
             defaultShape: getBackdropShape(enableScrollX()),
@@ -71,7 +73,7 @@ function renderActiveRecordings(context, promise) {
 }
 
 function renderTimers(context, timers, options) {
-    getTimersHtml(timers, options).then(function (html) {
+    return getTimersHtml(timers, options).then(function (html) {
         const elem = context;
 
         if (html) {
@@ -86,9 +88,8 @@ function renderTimers(context, timers, options) {
 }
 
 function renderUpcomingRecordings(context, promise) {
-    promise.then(function (result) {
-        renderTimers(context.querySelector('#upcomingRecordings'), result.Items);
-        loading.hide();
+    return promise.then(function (result) {
+        return renderTimers(context.querySelector('#upcomingRecordings'), result.Items);
     });
 }
 
@@ -117,7 +118,16 @@ export default function (view, params, tabContent) {
 
     self.renderTab = function () {
         loading.show();
-        renderActiveRecordings(tabContent, activeRecordingsPromise);
-        renderUpcomingRecordings(tabContent, upcomingRecordingsPromise);
+        loadView({
+            view: tabContent,
+            request: Promise.all([
+                renderActiveRecordings(tabContent, activeRecordingsPromise),
+                renderUpcomingRecordings(tabContent, upcomingRecordingsPromise)
+            ]),
+            retry: () => {
+                self.preRender();
+                self.renderTab();
+            }
+        });
     };
 }

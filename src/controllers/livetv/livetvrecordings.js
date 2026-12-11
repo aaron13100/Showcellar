@@ -1,3 +1,4 @@
+// SlopTank modification notice: added or changed by SlopTank on 2026-12-11.
 import cardBuilder from 'components/cardbuilder/cardBuilder';
 import imageLoader from 'components/images/imageLoader';
 import loading from 'components/loading/loading';
@@ -7,6 +8,7 @@ import Dashboard from 'utils/dashboard';
 import 'scripts/livetvcomponents';
 import 'components/listview/listview.scss';
 import 'elements/emby-itemscontainer/emby-itemscontainer';
+import { loadView } from 'components/viewLoad/viewLoad';
 
 function renderRecordings(elem, recordings, cardOptions, scrollX) {
     if (!elem) {
@@ -48,17 +50,16 @@ function renderRecordings(elem, recordings, cardOptions, scrollX) {
 }
 
 function renderLatestRecordings(context, promise) {
-    promise.then(function (result) {
+    return promise.then(function (result) {
         renderRecordings(context.querySelector('#latestRecordings'), result.Items, {
             showYear: true,
             lines: 2
         }, false);
-        loading.hide();
     });
 }
 
 function renderRecordingFolders(context, promise) {
-    promise.then(function (result) {
+    return promise.then(function (result) {
         renderRecordings(context.querySelector('#recordingFolders'), result.Items, {
             showYear: false,
             showParentTitle: false
@@ -105,8 +106,18 @@ export default function (view, params, tabContent) {
     self.renderTab = function () {
         if (enableFullRender()) {
             loading.show();
-            renderLatestRecordings(tabContent, latestPromise);
-            renderRecordingFolders(tabContent, foldersPromise);
+            loadView({
+                view: tabContent,
+                request: Promise.all([
+                    renderLatestRecordings(tabContent, latestPromise),
+                    renderRecordingFolders(tabContent, foldersPromise)
+                ]),
+                retry: () => {
+                    lastFullRender = 0;
+                    self.preRender();
+                    self.renderTab();
+                }
+            });
             lastFullRender = new Date().getTime();
         }
     };

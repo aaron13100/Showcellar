@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09, 2026-12-04.
+// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09, 2026-12-04, 2026-12-11.
 import cardBuilder from 'components/cardbuilder/cardBuilder';
 import imageLoader from 'components/images/imageLoader';
 import layoutManager from 'components/layoutManager';
@@ -17,6 +17,7 @@ import 'elements/emby-button/emby-button';
 
 import 'styles/scrollstyles.scss';
 import { loadDynamicModule } from 'utils/dynamicImport';
+import { loadView } from 'components/viewLoad/viewLoad';
 
 function enableScrollX() {
     return !layoutManager.desktop;
@@ -31,14 +32,13 @@ function getLimit() {
 }
 
 function loadRecommendedPrograms(page) {
-    loading.show();
     let limit = getLimit();
 
     if (enableScrollX()) {
         limit *= 2;
     }
 
-    ApiClient.getLiveTvRecommendedPrograms({
+    return ApiClient.getLiveTvRecommendedPrograms({
         userId: Dashboard.getCurrentUserId(),
         IsAiring: true,
         limit: limit,
@@ -51,7 +51,6 @@ function loadRecommendedPrograms(page) {
             showAirDateTime: false,
             showAirEndTime: true
         });
-        loading.hide();
 
         loadDynamicModule(() => import('../../components/autoFocuser'),
             '../../components/autoFocuser').then(({ default: autoFocuser }) => {
@@ -62,73 +61,80 @@ function loadRecommendedPrograms(page) {
 
 function reload(page, enableFullRender) {
     if (enableFullRender) {
-        loadRecommendedPrograms(page);
-        ApiClient.getLiveTvPrograms({
-            userId: Dashboard.getCurrentUserId(),
-            HasAired: false,
-            limit: getLimit(),
-            IsMovie: false,
-            IsSports: false,
-            IsKids: false,
-            IsNews: false,
-            IsSeries: true,
-            EnableTotalRecordCount: false,
-            Fields: 'ChannelInfo,PrimaryImageAspectRatio',
-            EnableImageTypes: 'Primary,Thumb'
-        }).then(function (result) {
-            renderItems(page, result.Items, 'upcomingEpisodeItems');
-        });
-        ApiClient.getLiveTvPrograms({
-            userId: Dashboard.getCurrentUserId(),
-            HasAired: false,
-            limit: getLimit(),
-            IsMovie: true,
-            EnableTotalRecordCount: false,
-            Fields: 'ChannelInfo',
-            EnableImageTypes: 'Primary,Thumb'
-        }).then(function (result) {
-            renderItems(page, result.Items, 'upcomingTvMovieItems', null, {
-                shape: getPortraitShape(enableScrollX()),
-                preferThumb: null,
-                showParentTitle: false
-            });
-        });
-        ApiClient.getLiveTvPrograms({
-            userId: Dashboard.getCurrentUserId(),
-            HasAired: false,
-            limit: getLimit(),
-            IsSports: true,
-            EnableTotalRecordCount: false,
-            Fields: 'ChannelInfo,PrimaryImageAspectRatio',
-            EnableImageTypes: 'Primary,Thumb'
-        }).then(function (result) {
-            renderItems(page, result.Items, 'upcomingSportsItems');
-        });
-        ApiClient.getLiveTvPrograms({
-            userId: Dashboard.getCurrentUserId(),
-            HasAired: false,
-            limit: getLimit(),
-            IsKids: true,
-            EnableTotalRecordCount: false,
-            Fields: 'ChannelInfo,PrimaryImageAspectRatio',
-            EnableImageTypes: 'Primary,Thumb'
-        }).then(function (result) {
-            renderItems(page, result.Items, 'upcomingKidsItems');
-        });
-        ApiClient.getLiveTvPrograms({
-            userId: Dashboard.getCurrentUserId(),
-            HasAired: false,
-            limit: getLimit(),
-            IsNews: true,
-            EnableTotalRecordCount: false,
-            Fields: 'ChannelInfo,PrimaryImageAspectRatio',
-            EnableImageTypes: 'Primary,Thumb'
-        }).then(function (result) {
-            renderItems(page, result.Items, 'upcomingNewsItems', null, {
-                showParentTitleOrTitle: true,
-                showTitle: false,
-                showParentTitle: false
-            });
+        loading.show();
+        loadView({
+            view: page,
+            request: Promise.all([
+                loadRecommendedPrograms(page),
+                ApiClient.getLiveTvPrograms({
+                    userId: Dashboard.getCurrentUserId(),
+                    HasAired: false,
+                    limit: getLimit(),
+                    IsMovie: false,
+                    IsSports: false,
+                    IsKids: false,
+                    IsNews: false,
+                    IsSeries: true,
+                    EnableTotalRecordCount: false,
+                    Fields: 'ChannelInfo,PrimaryImageAspectRatio',
+                    EnableImageTypes: 'Primary,Thumb'
+                }).then(function (result) {
+                    renderItems(page, result.Items, 'upcomingEpisodeItems');
+                }),
+                ApiClient.getLiveTvPrograms({
+                    userId: Dashboard.getCurrentUserId(),
+                    HasAired: false,
+                    limit: getLimit(),
+                    IsMovie: true,
+                    EnableTotalRecordCount: false,
+                    Fields: 'ChannelInfo',
+                    EnableImageTypes: 'Primary,Thumb'
+                }).then(function (result) {
+                    renderItems(page, result.Items, 'upcomingTvMovieItems', null, {
+                        shape: getPortraitShape(enableScrollX()),
+                        preferThumb: null,
+                        showParentTitle: false
+                    });
+                }),
+                ApiClient.getLiveTvPrograms({
+                    userId: Dashboard.getCurrentUserId(),
+                    HasAired: false,
+                    limit: getLimit(),
+                    IsSports: true,
+                    EnableTotalRecordCount: false,
+                    Fields: 'ChannelInfo,PrimaryImageAspectRatio',
+                    EnableImageTypes: 'Primary,Thumb'
+                }).then(function (result) {
+                    renderItems(page, result.Items, 'upcomingSportsItems');
+                }),
+                ApiClient.getLiveTvPrograms({
+                    userId: Dashboard.getCurrentUserId(),
+                    HasAired: false,
+                    limit: getLimit(),
+                    IsKids: true,
+                    EnableTotalRecordCount: false,
+                    Fields: 'ChannelInfo,PrimaryImageAspectRatio',
+                    EnableImageTypes: 'Primary,Thumb'
+                }).then(function (result) {
+                    renderItems(page, result.Items, 'upcomingKidsItems');
+                }),
+                ApiClient.getLiveTvPrograms({
+                    userId: Dashboard.getCurrentUserId(),
+                    HasAired: false,
+                    limit: getLimit(),
+                    IsNews: true,
+                    EnableTotalRecordCount: false,
+                    Fields: 'ChannelInfo,PrimaryImageAspectRatio',
+                    EnableImageTypes: 'Primary,Thumb'
+                }).then(function (result) {
+                    renderItems(page, result.Items, 'upcomingNewsItems', null, {
+                        showParentTitleOrTitle: true,
+                        showTitle: false,
+                        showParentTitle: false
+                    });
+                })
+            ]),
+            retry: () => reload(page, true)
         });
     }
 }
