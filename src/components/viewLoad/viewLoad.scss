@@ -11,3 +11,12 @@
         overflow-wrap: anywhere;
     }
 }
+
+/* The item details page draws its backdrop under the header, so it has no top
+   padding of its own and the reason would sit behind the header. Its logo is
+   absolutely placed over that same spot, so the reason is raised above it. */
+.itemDetailPage > .viewLoadError {
+    position: relative;
+    z-index: 1;
+    padding-top: 7em;
+}

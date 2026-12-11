@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-03-12, 2026-07-19, 2026-09-08, 2026-09-09.
+// SlopTank modification notice: added or changed by SlopTank on 2026-03-12, 2026-07-19, 2026-09-08, 2026-09-09, 2026-12-11.
 import { getLibraryApi } from '@jellyfin/sdk/lib/utils/api/library-api';
 import Screenfull from 'screenfull';
 
@@ -12,7 +12,7 @@ import loading from '../../components/loading/loading';
 import keyboardnavigation from '../../scripts/keyboardNavigation';
 import dialogHelper from '../../components/dialogHelper/dialogHelper';
 import TableOfContents from './tableOfContents';
-import { translateHtml } from '../../lib/globalize';
+import globalize, { translateHtml } from '../../lib/globalize';
 import * as userSettings from '../../scripts/settings/userSettings';
 import { PluginType } from '../../types/plugin.ts';
 import Events from '../../utils/events.ts';
@@ -23,6 +23,7 @@ import '../../elements/emby-button/paper-icon-button-light';
 import html from './template.html';
 import './style.scss';
 import { loadDynamicModule } from 'utils/dynamicImport';
+import { showActionError } from '../../components/actionFailure/actionFailure';
 
 const THEMES = {
     'dark': { 'body': { 'color': '#d8dadc', 'background': '#000', 'font-size': 'medium' } },
@@ -372,11 +373,23 @@ export class BookPlayer {
         }
 
         return new Promise((resolve, reject) => {
+            // A book that cannot be opened: leave the empty reader and say why.
+            const fail = error => {
+                this.unbindEvents();
+                dialogHelper.close(elem);
+                this.mediaElement = null;
+                showActionError(error, { title: globalize.translate('HeaderPlaybackError') });
+                reject(error);
+            };
+
             loadDynamicModule(() => import('epubjs'),
                 'epubjs').then(({ default: epubjs }) => {
                 const api = toApi(ServerConnections.getApiClient(item));
                 const downloadHref = getLibraryApi(api).getDownloadUrl({ itemId: item.Id });
-                const book = epubjs(downloadHref, { openAs: 'epub' });
+                // Opened separately: epubjs(url) swallows a failed download
+                // and display() below then waits forever.
+                const book = epubjs();
+                book.open(downloadHref, 'epub').catch(fail);
 
                 const rendition = book.renderTo('bookPlayerContainer', {
                     width: '100%',
@@ -416,11 +429,8 @@ export class BookPlayer {
                         loading.hide();
                         return resolve();
                     });
-                }, () => {
-                    console.error('failed to display epub');
-                    return reject();
-                });
-            });
+                }, fail);
+            }).catch(fail);
         });
     }
 

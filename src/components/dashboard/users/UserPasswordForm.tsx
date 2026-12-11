@@ -1,10 +1,11 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09.
+// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09, 2026-12-11.
 import React, { FunctionComponent, useCallback, useEffect, useMemo, useRef } from 'react';
 import type { UserDto } from '@jellyfin/sdk/lib/generated-client';
 import Dashboard from '../../../utils/dashboard';
 import globalize from '../../../lib/globalize';
 import confirm from '../../confirm/confirm';
 import loading from '../../loading/loading';
+import { showActionError } from 'components/actionFailure/actionFailure';
 import toast from '../../toast/toast';
 import Button from '../../../elements/emby-button/Button';
 import Input from '../../../elements/emby-input/Input';
@@ -130,9 +131,7 @@ const UserPasswordForm: FunctionComponent<IProps> = ({ user }: IProps) => {
                         loadUser().catch(err => {
                             console.error('[UserPasswordForm] failed to load user', err);
                         });
-                    }).catch(err => {
-                        console.error('[UserPasswordForm] failed to reset user password', err);
-                    });
+                    }).catch(showActionError);
                 }
             }).catch(() => {
                 // confirm dialog was closed

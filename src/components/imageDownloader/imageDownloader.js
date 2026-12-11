@@ -1,6 +1,9 @@
+// SlopTank modification notice: added or changed by SlopTank on 2026-12-11.
 import { AppFeature } from 'constants/appFeature';
 import dom from '../../utils/dom';
 import loading from '../loading/loading';
+import { showActionError } from '../actionFailure/actionFailure';
+import { loadView } from '../viewLoad/viewLoad';
 import { appHost } from '../apphost';
 import dialogHelper from '../dialogHelper/dialogHelper';
 import imageLoader from '../images/imageLoader';
@@ -60,7 +63,7 @@ function reloadBrowsableImages(page, apiClient) {
         options.ProviderName = provider;
     }
 
-    apiClient.getAvailableRemoteImages(options).then(function (result) {
+    function renderResult(result) {
         renderRemoteImages(page, apiClient, result, browsableImageType, options.startIndex, options.limit);
 
         page.querySelector('#selectBrowsableImageType').value = browsableImageType;
@@ -72,8 +75,16 @@ function reloadBrowsableImages(page, apiClient) {
         const selectImageProvider = page.querySelector('#selectImageProvider');
         selectImageProvider.innerHTML = '<option value="">' + globalize.translate('All') + '</option>' + providersHtml;
         selectImageProvider.value = provider;
+    }
 
-        loading.hide();
+    loadView({
+        view: page,
+        request: apiClient.getAvailableRemoteImages(options),
+        render: renderResult,
+        retry: () => {
+            loading.show();
+            reloadBrowsableImages(page, apiClient);
+        }
     });
 }
 
@@ -151,7 +162,7 @@ function downloadRemoteImage(page, apiClient, url, type, provider) {
         hasChanges = true;
         const dlg = dom.parentWithClass(page, 'dialog');
         dialogHelper.close(dlg);
-    });
+    }).catch(showActionError);
 }
 
 function getRemoteImageHtml(image, imageType) {
