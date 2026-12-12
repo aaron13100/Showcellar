@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-07-28, 2026-09-08, 2026-09-09.
+// SlopTank modification notice: added or changed by SlopTank on 2026-07-28, 2026-09-08, 2026-09-09, 2026-12-13.
 import type { Api } from '@jellyfin/sdk';
 import type { UserDto } from '@jellyfin/sdk/lib/generated-client';
 import type { ApiClient, Event } from 'jellyfin-apiclient';
@@ -21,8 +21,13 @@ export const useApi = () => useContext(ApiContext);
 
 export const ApiProvider: FC<PropsWithChildren<unknown>> = ({ children }) => {
     const [ legacyApiClient, setLegacyApiClient ] = useState<ApiClient>();
-    const [ api, setApi ] = useState<Api>();
     const [ user, setUser ] = useState<UserDto>();
+
+    // Derived, never stored: setting it from an effect gave every consumer a second render
+    // of the whole tree right after the user arrived, with `user` set and `api` still empty.
+    const api = useMemo<Api | undefined>(() => (
+        legacyApiClient ? toApi(legacyApiClient) : undefined
+    ), [ legacyApiClient ]);
 
     const updateApiUser = useCallback((_e: Event | undefined, newUser: UserDto) => {
         setUser(newUser);
@@ -67,10 +72,6 @@ export const ApiProvider: FC<PropsWithChildren<unknown>> = ({ children }) => {
             events.off(ServerConnections, 'localusersignedout', resetApiUser);
         };
     }, [ refreshUser, updateApiUser ]);
-
-    useEffect(() => {
-        setApi(legacyApiClient ? toApi(legacyApiClient) : undefined);
-    }, [ legacyApiClient, setApi ]);
 
     return (
         <ApiContext.Provider value={context}>

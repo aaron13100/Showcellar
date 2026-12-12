@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-09-24, 2026-10-13, 2026-10-16, 2026-11-01, 2026-11-03, 2026-11-15, 2026-12-04.
+// SlopTank modification notice: added or changed by SlopTank on 2026-09-24, 2026-10-13, 2026-10-16, 2026-11-01, 2026-11-03, 2026-11-15, 2026-12-04, 2026-12-13.
 /**
  * Owns a play request end to end: resolve the items to play, prepend intros,
  * run pre-play interceptors, settle the streaming bitrate, then hand the
@@ -108,12 +108,13 @@ export function createPlaybackSession(context) {
      * could not be loaded, a newer play has started, or the episode has left
      * the queue.
      *
-     * @param {{items: Promise<(Array<object>|null)>, playRequest: number}} queue
-     * The arriving series list and the play() call it belongs to.
+     * @param {{loadItems: () => Promise<(Array<object>|null)>, playRequest: number}} queue
+     * The series list loader and the play() call it belongs to.
      * @param {Array<object>} startedItems The started episode and its additional parts.
      */
     async function surroundWithQueue(queue, startedItems) {
-        const series = await queue.items;
+        if (queue.playRequest !== latestPlayRequest) return;
+        const series = await queue.loadItems();
         if (!series || queue.playRequest !== latestPlayRequest) return;
 
         const started = startedItems[0];
@@ -388,8 +389,7 @@ export function createPlaybackSession(context) {
         // while the items to start are resolved; the start never waits for it.
         context.items.prefetchIntros(items[options.startIndex || 0]);
 
-        // Prepare the list of items. A lone episode comes back as itself, with
-        // its series list still arriving in start.queue.
+        // A lone episode starts on its own. Its series queue loads after playback starts.
         const start = await traceOperation(startupTraceId, 'translate-items', () => context.items.resolvePlaybackStart(items, options));
         // Add any additional parts for movies or episodes
         items = await traceOperation(startupTraceId, 'additional-parts', () => context.items.getAdditionalParts(start.items));
@@ -405,7 +405,7 @@ export function createPlaybackSession(context) {
         // getAdditionalParts returns an array of arrays of items, so flatten it
         items = items.flat();
 
-        return playWithIntros(items, options, start.queue && { items: start.queue, playRequest });
+        return playWithIntros(items, options, start.queue && { loadItems: start.queue, playRequest });
     }
 
     return {
