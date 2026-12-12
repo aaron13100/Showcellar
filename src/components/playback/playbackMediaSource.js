@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-09-24, 2026-11-15.
+// SlopTank modification notice: added or changed by SlopTank on 2026-09-24, 2026-11-15, 2026-12-12.
 import { PlaybackErrorCode } from '@jellyfin/sdk/lib/generated-client/models/playback-error-code';
 import { getMediaInfoApi } from '@jellyfin/sdk/lib/utils/api/media-info-api';
 
@@ -362,6 +362,9 @@ export function createPlaybackMediaSource(context) {
                         context.showPlaybackError(`PlaybackError.${MediaError.NO_MEDIA_ERROR}`);
                         return Promise.reject();
                     }
+                }).then(function (selectedSource) {
+                    selectedSource.playSessionId = playbackInfoResult.PlaySessionId;
+                    return selectedSource;
                 });
             } else {
                 return Promise.reject();

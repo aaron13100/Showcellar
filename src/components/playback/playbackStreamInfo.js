@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-09-24, 2026-11-02, 2026-11-15, 2026-11-29, 2026-12-05.
+// SlopTank modification notice: added or changed by SlopTank on 2026-09-24, 2026-11-02, 2026-11-15, 2026-11-29, 2026-12-05, 2026-12-12.
 /**
  * Builds the playable stream descriptor and stream URLs for an item.
  *
@@ -349,6 +349,8 @@ export function createPlaybackStreamInfo(context) {
         // seeking the element to the absolute position would apply the
         // same chapter seek twice.
         const playerStartPositionTicks = Math.max(0, startPosition - transcodingOffsetTicks);
+        // Static Direct Play URLs do not carry the ID returned by PlaybackInfo.
+        const directPlaySessionId = playMethod === 'DirectPlay' ? mediaSource.playSessionId : undefined;
 
         const resultInfo = {
             url: mediaUrl,
@@ -363,7 +365,7 @@ export function createPlaybackStreamInfo(context) {
             tracks: getTextTracks(apiClient, item, mediaSource),
             mediaType: type,
             liveStreamId: liveStreamId,
-            playSessionId: getParam('playSessionId', mediaUrl),
+            playSessionId: getParam('playSessionId', mediaUrl) || directPlaySessionId || '',
             title: item.Name
         };
 
