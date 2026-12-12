@@ -1,6 +1,6 @@
+// SlopTank modification notice: added or changed by SlopTank on 2026-12-13.
 import React, { type FC, type PropsWithChildren, createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
-import { FALLBACK_CULTURE } from 'lib/globalize';
 import { currentSettings as userSettings } from 'scripts/settings/userSettings';
 import Events, { type Event } from 'utils/events';
 
@@ -35,12 +35,14 @@ const UserSettingsContext = createContext<UserSettings>({
 export const useUserSettings = () => useContext(UserSettingsContext);
 
 export const UserSettingsProvider: FC<PropsWithChildren<unknown>> = ({ children }) => {
-    const [ customCss, setCustomCss ] = useState<string>();
-    const [ disableCustomCss, setDisableCustomCss ] = useState(false);
-    const [ theme, setTheme ] = useState<string>();
-    const [ dashboardTheme, setDashboardTheme ] = useState<string>();
-    const [ dateTimeLocale, setDateTimeLocale ] = useState<string>();
-    const [ language, setLanguage ] = useState<string | undefined>(FALLBACK_CULTURE);
+    // Start from what the settings store holds now. Starting from empty values and filling them in the
+    // effect below changed the context one commit after the first render and re-rendered the whole app.
+    const [ customCss, setCustomCss ] = useState<string | undefined>(() => userSettings.customCss());
+    const [ disableCustomCss, setDisableCustomCss ] = useState<boolean>(() => userSettings.disableCustomCss());
+    const [ theme, setTheme ] = useState<string | undefined>(() => userSettings.theme());
+    const [ dashboardTheme, setDashboardTheme ] = useState<string | undefined>(() => userSettings.dashboardTheme());
+    const [ dateTimeLocale, setDateTimeLocale ] = useState<string | undefined>(() => userSettings.dateTimeLocale());
+    const [ language, setLanguage ] = useState<string | undefined>(() => userSettings.language());
 
     const { user } = useApi();
 

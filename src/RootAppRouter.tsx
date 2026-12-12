@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-07-23, 2026-08-03, 2026-08-12, 2026-08-27, 2026-09-08, 2026-09-09, 2026-10-06, 2026-11-15, 2026-11-29.
+// SlopTank modification notice: added or changed by SlopTank on 2026-07-23, 2026-08-03, 2026-08-12, 2026-08-27, 2026-09-08, 2026-09-09, 2026-10-06, 2026-11-15, 2026-11-29, 2026-12-13.
 import { ThemeProvider } from '@mui/material/styles';
 import React from 'react';
 import {
@@ -6,6 +6,7 @@ import {
     RouterProvider,
     createBrowserRouter,
     Outlet,
+    type RouteObject,
     useLocation
 } from 'react-router-dom';
 import { CollectionType } from '@jellyfin/sdk/lib/generated-client/models/collection-type';
@@ -39,10 +40,6 @@ import { LayoutMode } from 'constants/layoutMode';
 import browser from 'scripts/browser';
 import appTheme from 'themes';
 import { ThemeStorageManager } from 'themes/themeStorageManager';
-import Movies from 'apps/experimental/routes/movies';
-import Music from 'apps/experimental/routes/music';
-import Shows from 'apps/experimental/routes/shows';
-import HomeVideos from 'apps/experimental/routes/homevideos';
 import { loadDynamicModule } from 'utils/dynamicImport';
 
 // Registered in the main bundle on purpose: the legacy detail view's html
@@ -61,28 +58,43 @@ type CanonicalLibraryPath = 'movies' | 'music' | 'tv' | 'homevideos';
 const canonicalLibraries: Record<CanonicalLibraryPath, {
     collectionType: CollectionType
     stablePage?: ViewManagerPageProps
-    ExperimentalPage: React.ComponentType
+    loadExperimentalPage: () => Promise<{ default: React.ComponentType }>
 }> = {
     movies: {
         collectionType: CollectionType.Movies,
         stablePage: { controller: 'movies/moviesrecommended', view: 'movies/movies.html' },
-        ExperimentalPage: Movies
+        loadExperimentalPage: () => loadDynamicModule(() => import('apps/experimental/routes/movies'), 'apps/experimental/routes/movies')
     },
     music: {
         collectionType: CollectionType.Music,
         stablePage: { controller: 'music/musicrecommended', view: 'music/music.html' },
-        ExperimentalPage: Music
+        loadExperimentalPage: () => loadDynamicModule(() => import('apps/experimental/routes/music'), 'apps/experimental/routes/music')
     },
     tv: {
         collectionType: CollectionType.Tvshows,
         stablePage: { controller: 'shows/tvrecommended', view: 'shows/tvrecommended.html' },
-        ExperimentalPage: Shows
+        loadExperimentalPage: () => loadDynamicModule(() => import('apps/experimental/routes/shows'), 'apps/experimental/routes/shows')
     },
     homevideos: {
         collectionType: CollectionType.Homevideos,
-        ExperimentalPage: HomeVideos
+        loadExperimentalPage: () => loadDynamicModule(() => import('apps/experimental/routes/homevideos'), 'apps/experimental/routes/homevideos')
     }
 };
+
+function canonicalLibraryRoute(path: CanonicalLibraryPath): RouteObject {
+    const definition = canonicalLibraries[path];
+    if (!isExperimentalLayout && definition.stablePage) {
+        return { path, element: <CanonicalLibraryPage path={path} /> };
+    }
+
+    return {
+        path,
+        lazy: async () => {
+            const { default: ExperimentalPage } = await definition.loadExperimentalPage();
+            return { element: <CanonicalLibraryPage path={path} ExperimentalPage={ExperimentalPage} /> };
+        }
+    };
+}
 
 bridgeLegacyHashRoute();
 
@@ -122,10 +134,7 @@ const router = createBrowserRouter([
                         path: 'w/:permalinkId',
                         element: <PermalinkRouteBoundary purpose='watch' />
                     },
-                    ...Object.keys(canonicalLibraries).map(path => ({
-                        path,
-                        element: <CanonicalLibraryPage path={path as CanonicalLibraryPath} />
-                    })),
+                    ...Object.keys(canonicalLibraries).map(path => canonicalLibraryRoute(path as CanonicalLibraryPath)),
                     {
                         path: ':permalinkId',
                         element: <PermalinkRouteBoundary purpose='info' />
@@ -181,6 +190,8 @@ function RootAppLayout() {
             theme={appTheme}
             defaultMode='dark'
             storageManager={ThemeStorageManager}
+            // Read the stored scheme on the first render. This app renders only on the client.
+            noSsr
         >
             <Backdrop />
             <AppHeader isHidden={isExperimentalLayout || isNewLayoutPath} />
@@ -212,18 +223,23 @@ function LegacyLibraryRedirect({ path }: Readonly<{ path: CanonicalLibraryPath }
     return <Navigate replace to={{ pathname: `/${path}`, search: target.toString() }} />;
 }
 
-function CanonicalLibraryPage({ path }: Readonly<{ path: CanonicalLibraryPath }>) {
+type CanonicalLibraryPageProps = Readonly<{
+    path: CanonicalLibraryPath
+    ExperimentalPage?: React.ComponentType
+}>;
+
+function CanonicalLibraryPage(props: CanonicalLibraryPageProps) {
     // No layout wrapper here: the parent route owns the chrome, so that these
     // pages get whichever layout is configured rather than always the stable
     // one. Wrapping again would nest a second AppBody inside the first.
     return (
         <ConnectionRequired>
-            <CanonicalLibraryContent path={path} />
+            <CanonicalLibraryContent {...props} />
         </ConnectionRequired>
     );
 }
 
-function CanonicalLibraryContent({ path }: Readonly<{ path: CanonicalLibraryPath }>) {
+function CanonicalLibraryContent({ path, ExperimentalPage }: CanonicalLibraryPageProps) {
     const definition = canonicalLibraries[path];
     const location = useLocation();
     const { refreshUser, user } = useApi();
@@ -243,9 +259,9 @@ function CanonicalLibraryContent({ path }: Readonly<{ path: CanonicalLibraryPath
     return (
         library?.Id ? (
             <CanonicalLibraryProvider libraryId={library.Id}>
-                {isExperimentalLayout || !definition.stablePage ? (
-                    <definition.ExperimentalPage />
-                ) : (
+                {ExperimentalPage ? (
+                    <ExperimentalPage />
+                ) : definition.stablePage && (
                     <ViewManagerPage
                         {...definition.stablePage}
                         routeParameters={libraryRouteParameters(

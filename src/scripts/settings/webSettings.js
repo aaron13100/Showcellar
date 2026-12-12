@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-07-31, 2026-09-08, 2026-09-09, 2026-11-29.
+// SlopTank modification notice: added or changed by SlopTank on 2026-07-31, 2026-09-08, 2026-09-09, 2026-11-29, 2026-12-13.
 import DefaultConfig from '../../config.json';
 import fetchLocal from '../../utils/fetchLocal.ts';
 import { trimTrailingSlashes } from '../../utils/url.ts';
@@ -31,6 +31,15 @@ export async function getConfig() {
             configPromise = undefined;
         }
     }
+}
+
+/**
+ * The web config if it has already been loaded, otherwise undefined. The startup sequence awaits getConfig() before the first
+ * render, so React providers can start from the real values instead of defaults they replace one commit later.
+ * @returns {object|undefined} The loaded config.
+ */
+export function getLoadedConfig() {
+    return data;
 }
 
 export function getIncludeCorsCredentials() {

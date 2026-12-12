@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-09-24, 2026-11-03, 2026-11-15, 2026-11-29, 2026-12-04.
+// SlopTank modification notice: added or changed by SlopTank on 2026-09-24, 2026-11-03, 2026-11-15, 2026-11-29, 2026-12-04, 2026-12-13.
 
 /**
  * Owns turning a play/queue request into the ordered list of items to play:
@@ -183,29 +183,27 @@ export function createPlaybackItemResolver(context) {
     /**
      * Resolves what to start playing and, separately, the play queue around it.
      *
-     * A lone episode on a player whose queue this client keeps starts as it
-     * is: the request for its series' episodes (up to 100) is sent now but not
-     * waited for, so the first frame waits only for PlaybackInfo and the
-     * stream. Every other request resolves its whole list first, as
-     * translateItemsForPlayback always has.
+     * A lone episode starts immediately when this client manages the queue.
+     * The playback-start callback then requests the surrounding episodes.
+     * Other requests resolve their whole list before starting playback.
      *
      * @param {Array<object>} items - The requested items.
      * @param {object} options - The play options. options.startIndex is set
      * only when the whole list is resolved here.
-     * @returns {Promise<{items: Array<object>, queue: (Promise<(Array<object>|null)>|null)}>}
-     * items: the list to start from. queue: the full list the lone episode
-     * belongs in, still arriving, settling to null when it cannot be loaded;
-     * null when items already is the full list.
+     * @returns {Promise<{items: Array<object>, queue: (() => Promise<(Array<object>|null)>)|null}>}
+     * items: the list to start from. queue: loads the surrounding episodes
+     * after playback starts, or null when items already is the whole list.
      */
     async function resolvePlaybackStart(items, options) {
         if (!startsBeforeItsSeries(items, options)) {
             return { items: await translateItemsForPlayback(items, options), queue: null };
         }
 
-        // The copied options take the start index the series list reports;
-        // the start itself is the lone episode at index 0.
-        const queue = translateItemsForPlayback(items.slice(), { ...options }).catch(error => {
-            console.warn(`[playbackmanager] the episodes around ${items[0].Id} could not be loaded; it plays on its own:`, error);
+        // Keep the original request options while the player adjusts its start index.
+        const queueItems = items.slice();
+        const queueOptions = { ...options };
+        const queue = () => translateItemsForPlayback(queueItems, queueOptions).catch(error => {
+            console.warn(`[playbackmanager] the episodes around ${queueItems[0].Id} could not be loaded; it plays on its own:`, error);
             return null;
         });
         return { items, queue };

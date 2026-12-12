@@ -1,3 +1,4 @@
+// SlopTank modification notice: added or changed by SlopTank on 2026-12-13.
 import { ThemeProvider } from '@mui/material/styles';
 import { QueryClientProvider } from '@tanstack/react-query';
 import * as React from 'react';
@@ -32,7 +33,7 @@ const RootContext: React.FC<React.PropsWithChildren> = ({ children }) => {
             <ApiProvider>
                 <UserSettingsProvider>
                     <WebConfigProvider>
-                        <ThemeProvider theme={appTheme} defaultMode='dark'>
+                        <ThemeProvider theme={appTheme} defaultMode='dark' noSsr>
                             {children}
                         </ThemeProvider>
                     </WebConfigProvider>
