@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-09-24, 2026-11-03, 2026-11-05, 2026-11-15, 2026-11-29, 2026-12-02.
+// SlopTank modification notice: added or changed by SlopTank on 2026-09-24, 2026-11-03, 2026-11-05, 2026-11-15, 2026-11-29, 2026-12-02, 2026-12-12.
 /**
  * Owns the stream a player is fed: bitrate caps (automatic or user-set),
  * seeking, and re-requesting a stream mid-playback when the
@@ -48,7 +48,7 @@ export function createPlaybackStreamController(context) {
 
         playerData.isChangingStream = true;
 
-        if (playerData.streamInfo && playSessionId) {
+        if (playerData.streamInfo && playSessionId && playerData.streamInfo.playMethod !== 'DirectPlay') {
             return apiClient.stopActiveEncodings(playSessionId).then(function () {
                 if (playerData.streamChangeId !== streamChangeId) {
                     return;
@@ -196,6 +196,7 @@ export function createPlaybackStreamController(context) {
 
                 if (context.mediaSource.validatePlaybackInfoResult(result)) {
                     currentMediaSource = result.MediaSources[0];
+                    currentMediaSource.playSessionId = result.PlaySessionId;
 
                     const streamInfo = context.streamInfo.createStreamInfo(apiClient, currentItem.MediaType, currentItem, currentMediaSource, ticks, player);
                     streamInfo.fullscreen = currentPlayOptions.fullscreen;
