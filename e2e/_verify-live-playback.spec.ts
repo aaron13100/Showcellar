@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-09-14, 2026-09-15, 2026-09-16, 2026-09-18, 2026-09-28, 2026-11-15.
+// SlopTank modification notice: added or changed by SlopTank on 2026-09-14, 2026-09-15, 2026-09-16, 2026-09-18, 2026-09-28, 2026-11-15, 2026-12-13.
 import { test, expect } from '@playwright/test';
 import { login } from './fixtures';
 
@@ -42,12 +42,17 @@ test(`live playback: ${ITEM_NAME} starts promptly from search`, async ({ page })
     const detailMs = Date.now() - startedAt;
 
     // Play it and require actual video data, not a spinner.
-    await page.locator('.btnPlay:visible').first().click();
     const video = page.locator('video').first();
-    await expect(video).toBeVisible({ timeout: 120_000 });
-    await expect
-        .poll(async () => video.evaluate((el: HTMLVideoElement) => el.readyState), { timeout: 180_000 })
-        .toBeGreaterThanOrEqual(2);
+    try {
+        await page.locator('.btnPlay:visible').first().click();
+        await expect(video).toBeVisible({ timeout: 120_000 });
+        await expect
+            .poll(async () => video.evaluate((el: HTMLVideoElement) => el.readyState), { timeout: 180_000 })
+            .toBeGreaterThanOrEqual(2);
+    } catch (error) {
+        console.log(`LIVE_PLAYBACK_WAIT_FAILED ${ITEM_NAME} ${Date.now() - startedAt - detailMs}ms`);
+        throw error;
+    }
     const playedMs = Date.now() - startedAt;
 
     const currentSrc = await video.evaluate((el: HTMLVideoElement) => el.currentSrc);
