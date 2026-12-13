@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-03-12, 2026-07-18, 2026-07-19, 2026-07-22, 2026-07-23, 2026-07-24, 2026-07-25, 2026-07-26, 2026-07-31, 2026-08-09, 2026-08-29, 2026-09-08, 2026-09-09, 2026-09-27, 2026-09-30, 2026-10-01, 2026-10-07, 2026-10-08, 2026-10-13, 2026-10-16, 2026-11-01, 2026-11-05, 2026-11-15, 2026-11-29, 2026-12-04, 2026-12-08, 2026-12-10.
+// SlopTank modification notice: added or changed by SlopTank on 2026-03-12, 2026-07-18, 2026-07-19, 2026-07-22, 2026-07-23, 2026-07-24, 2026-07-25, 2026-07-26, 2026-07-31, 2026-08-09, 2026-08-29, 2026-09-08, 2026-09-09, 2026-09-27, 2026-09-30, 2026-10-01, 2026-10-07, 2026-10-08, 2026-10-13, 2026-10-16, 2026-11-01, 2026-11-05, 2026-11-15, 2026-11-29, 2026-12-04, 2026-12-08, 2026-12-10, 2026-12-13.
 import { fetchWithTimeout } from 'utils/fetch';
 import DOMPurify from 'dompurify';
 import debounce from 'lodash-es/debounce';
@@ -744,8 +744,8 @@ export class HtmlVideoPlayer {
         let secondaryTrackValid = true;
 
         this.#subtitleTrackIndexToSetOnPlaying = options.mediaSource.DefaultSubtitleStreamIndex == null ? -1 : options.mediaSource.DefaultSubtitleStreamIndex;
+        const initialSubtitleStream = options.mediaSource.MediaStreams?.[this.#subtitleTrackIndexToSetOnPlaying];
         if (this.#subtitleTrackIndexToSetOnPlaying != null && this.#subtitleTrackIndexToSetOnPlaying >= 0) {
-            const initialSubtitleStream = options.mediaSource.MediaStreams[this.#subtitleTrackIndexToSetOnPlaying];
             if (!initialSubtitleStream || initialSubtitleStream.DeliveryMethod === 'Encode') {
                 this.#subtitleTrackIndexToSetOnPlaying = -1;
                 secondaryTrackValid = false;
@@ -780,6 +780,16 @@ export class HtmlVideoPlayer {
         }
 
         if (enableHlsJsPlayerForCodecs(options.mediaSource, 'Video') && isHls(options.mediaSource)) {
+            const format = (initialSubtitleStream?.Codec || '').toLowerCase();
+            const canSelectBeforePlaying = options.playMethod === 'DirectPlay' || !appSettings.alwaysBurnInSubtitleWhenTranscoding();
+            if (this.#subtitleTrackIndexToSetOnPlaying >= 0 && initialSubtitleStream?.DeliveryMethod === 'External'
+                && canSelectBeforePlaying && useCustomSubtitles()
+                && (!itemHelper.isLocalItem(options.item) || initialSubtitleStream.IsExternal)
+                && !['ssa', 'ass', 'pgssub'].includes(format)) {
+                // Load the text alongside HLS so the first cue can appear at the resumed position.
+                this.setCurrentTrackElement(this.#subtitleTrackIndexToSetOnPlaying);
+                this.#subtitleTrackIndexToSetOnPlaying = null;
+            }
             return this.setSrcWithHlsJs(elem, options, val);
         } else if (options.playMethod !== 'Transcode' && options.mediaSource.Container?.toUpperCase() === 'FLV') {
             return this.setSrcWithFlvJs(elem, options, val);
@@ -1374,7 +1384,9 @@ export class HtmlVideoPlayer {
      */
     onStartedAndNavigatedToOsd() {
         // If this causes a failure during navigation we end up in an awkward UI state
-        this.setCurrentTrackElement(this.#subtitleTrackIndexToSetOnPlaying);
+        if (this.#subtitleTrackIndexToSetOnPlaying != null) {
+            this.setCurrentTrackElement(this.#subtitleTrackIndexToSetOnPlaying);
+        }
 
         if (this.#audioTrackIndexToSetOnPlaying != null && this.canSetAudioStreamIndex()) {
             this.setAudioStreamIndex(this.#audioTrackIndexToSetOnPlaying);
@@ -3360,7 +3372,9 @@ export class HtmlVideoPlayer {
         this.#documentPictureInPictureWindow = pipWindow;
         this.#documentPictureInPictureRestorePoint = { parent: videoDialog.parentNode, nextSibling: videoDialog.nextSibling };
         this.copyDocumentPictureInPictureStyles(pipWindow.document);
+        this.#subtitleClock.stopFrames(video);
         pipWindow.document.body.appendChild(videoDialog);
+        this.#subtitleClock.startFrames(video);
         this.#subtitleBaseline.enterPip(pipWindow);
         this.#documentPictureInPictureOriginalVideoControls = video.controls;
         video.controls = true;
@@ -3423,7 +3437,9 @@ export class HtmlVideoPlayer {
                 && Array.from(restorePoint.parent.childNodes).includes(restorePoint.nextSibling) ?
                 restorePoint.nextSibling :
                 null;
+            this.#subtitleClock.stopFrames(video);
             restorePoint.parent.insertBefore(videoDialog, nextSibling);
+            this.#subtitleClock.startFrames(video);
         }
         this.#subtitleBaseline.exitPip();
     }

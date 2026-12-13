@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-12-10.
+// SlopTank modification notice: added or changed by SlopTank on 2026-12-10, 2026-12-13.
 /**
  * The time subtitle cues are written against, and when to look at it again.
  *
@@ -6,8 +6,8 @@
  * starts its clock at the resume position, and hls.js moves the first
  * fragmented-MP4 segment it appends onto that segment's nominal playlist
  * start, although a copied-video segment begins at a keyframe (or the audio
- * packet before it). Custom cues are also re-checked on every decoded frame,
- * because timeupdate alone is up to 250 ms late.
+ * packet before it). Custom cues are re-checked before paints so a cue can
+ * change even when no new video frame is due.
  */
 export class SubtitleClock {
     #host;
@@ -20,7 +20,7 @@ export class SubtitleClock {
      * @param {() => number | undefined} host.transcodingOffsetTicks - Where the stream's own clock starts.
      * @param {() => void} host.onShift - The offset moved; re-time what is rendering.
      * @param {(video: HTMLVideoElement) => boolean} host.wantsFrames - Whether cues are showing on this element.
-     * @param {(elementTime: number) => void} host.onFrame - A frame was decoded at this element time.
+     * @param {(elementTime: number) => void} host.onFrame - Time to refresh cues at this element time.
      */
     constructor(host) {
         this.#host = host;
@@ -54,18 +54,18 @@ export class SubtitleClock {
     }
 
     /**
-     * Refresh cues on decoded frames without changing the media clock.
+     * Refresh cues before paints in the window displaying the video.
      * @param {HTMLVideoElement | null | undefined} video - The playing element.
      * @returns {void}
      */
     startFrames(video) {
-        if (!video || video.paused || this.#frameCallbackId != null
-            || typeof video.requestVideoFrameCallback !== 'function'
+        const view = video?.ownerDocument.defaultView;
+        if (!video || !view || video.paused || this.#frameCallbackId != null
             || !this.#host.wantsFrames(video)) {
             return;
         }
 
-        const callbackId = video.requestVideoFrameCallback(() => {
+        const callbackId = view.requestAnimationFrame(() => {
             if (this.#frameCallbackId !== callbackId) {
                 return;
             }
@@ -82,13 +82,13 @@ export class SubtitleClock {
     }
 
     /**
-     * Stop the custom-cue callback independently of the startup callback.
-     * @param {HTMLVideoElement | null | undefined} video - The element it was requested on.
+     * Stop cue refreshes before removing or moving the video.
+     * @param {HTMLVideoElement | null | undefined} video - The video in the scheduling window.
      * @returns {void}
      */
     stopFrames(video) {
         if (this.#frameCallbackId != null) {
-            video?.cancelVideoFrameCallback?.(this.#frameCallbackId);
+            video?.ownerDocument.defaultView?.cancelAnimationFrame(this.#frameCallbackId);
             this.#frameCallbackId = undefined;
         }
     }
