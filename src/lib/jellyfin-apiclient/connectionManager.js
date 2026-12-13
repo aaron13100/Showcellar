@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-07-19, 2026-09-08, 2026-09-09, 2026-10-13, 2026-11-15, 2026-11-29, 2026-11-30.
+// SlopTank modification notice: added or changed by SlopTank on 2026-07-19, 2026-09-08, 2026-09-09, 2026-10-13, 2026-11-15, 2026-11-29, 2026-11-30, 2026-12-13.
 import { AUTHORIZATION_HEADER } from '@jellyfin/sdk/lib/constants';
 import { getAuthorizationHeader } from '@jellyfin/sdk/lib/utils';
 import { MINIMUM_VERSION } from '@jellyfin/sdk/lib/versions';
@@ -427,7 +427,7 @@ export default class ConnectionManager {
         }
 
         self.user = (apiClient) =>
-            new Promise((resolve) => {
+            new Promise((resolve, reject) => {
                 let localUser;
 
                 function onLocalUserDone() {
@@ -442,7 +442,7 @@ export default class ConnectionManager {
                                 imageUrl: image.url,
                                 supportsImageParams: image.supportsParams
                             });
-                        });
+                        }).catch(reject);
                     }
                 }
 

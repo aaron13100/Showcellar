@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-07-22, 2026-07-25, 2026-09-09, 2026-09-15, 2026-09-16.
+// SlopTank modification notice: added or changed by SlopTank on 2026-07-22, 2026-07-25, 2026-09-09, 2026-09-15, 2026-09-16, 2026-12-13.
 import Events from '../../utils/events.ts';
 import { toBoolean } from '../../utils/string.ts';
 import browser from '../browser';
@@ -9,7 +9,8 @@ const DISPLAY_PREFS_CACHE_KEY = '__sloptank_display_prefs_cache';
 function onSaveTimeout() {
     const self = this;
     self.saveTimeout = null;
-    self.currentApiClient.updateDisplayPreferences('usersettings', self.displayPrefs, self.currentUserId, 'emby');
+    self.currentApiClient.updateDisplayPreferences('usersettings', self.displayPrefs, self.currentUserId, 'emby')
+        .catch(error => console.error('[userSettings] the preferences were not saved on the server', error));
 }
 
 function saveServerPreferences(instance) {

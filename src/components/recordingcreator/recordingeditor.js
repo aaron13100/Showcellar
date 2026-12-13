@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09, 2026-12-11.
+// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09, 2026-12-11, 2026-12-13.
 
 import dialogHelper from '../dialogHelper/dialogHelper';
 import globalize from '../../lib/globalize';
@@ -30,7 +30,7 @@ let currentResolve;
 function deleteTimer(apiClient, timerId) {
     return loadDynamicModule(() => import('./recordinghelper'),
                './recordinghelper').then(({ default: recordingHelper }) => {
-        recordingHelper.cancelTimerWithConfirmation(timerId, apiClient.serverId());
+        return recordingHelper.cancelTimerWithConfirmation(timerId, apiClient.serverId());
     });
 }
 
@@ -73,6 +73,9 @@ function init(context) {
 
         deleteTimer(apiClient, currentItemId).then(function () {
             closeDialog(true);
+        }).catch(function (error) {
+            // Kept, or the failure has been reported: the editor stays open.
+            console.debug('[recordingEditor] the recording was not cancelled', error);
         });
     });
 

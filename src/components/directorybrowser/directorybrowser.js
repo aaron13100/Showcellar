@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-12-11.
+// SlopTank modification notice: added or changed by SlopTank on 2026-12-11, 2026-12-13.
 import escapeHtml from 'escape-html';
 import loading from '../loading/loading';
 import { showOpenError } from '../actionFailure/actionFailure';
@@ -185,8 +185,9 @@ function initEditor(content, options, fileOptions) {
         if (options.callback) {
             const path = this.querySelector('#txtDirectoryPickerPath').value;
             validatePath(path, options.validateWriteable, ApiClient)
-                .then(options.callback(path))
-                .catch(() => { /* no-op */ });
+                .then(() => options.callback(path))
+                // validatePath has said why; the picker stays open on the same path.
+                .catch(error => console.debug('[directoryBrowser] the path was not accepted', error));
         }
         e.preventDefault();
         e.stopPropagation();

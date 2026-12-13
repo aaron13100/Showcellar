@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-12-11.
+// SlopTank modification notice: added or changed by SlopTank on 2026-12-11, 2026-12-13.
 // Regression (t_261211_083602_029): outside the library views, a failed request
 // left the full-page spinner up forever and told the viewer nothing.
 import { createMemoryHistory } from 'history';
@@ -17,6 +17,7 @@ import WizardUser from 'apps/wizard/controllers/user';
 import wizardUserHtml from 'apps/wizard/controllers/user/index.html';
 import { REASON, SERVER_ID, startRefusingServer } from 'components/actionFailure/refusingServer';
 import { appRouter } from 'components/router/appRouter';
+import shortcuts from 'components/shortcuts';
 import globalize from 'lib/globalize';
 import dom from 'utils/dom';
 import ChannelMapper from 'components/channelMapper/channelMapper';
@@ -68,7 +69,8 @@ import 'apps/dashboard/controllers/livetvguideprovider';
 await vi.hoisted(async () => {
     // The app build provides jQuery globally to the older editor screens.
     window.$ = window.jQuery = (await import('jquery')).default;
-    document.body.innerHTML = '<div class="skinHeader"></div><div class="mainDrawer hide"><div class="scrollContainer mainDrawer-scrollContainer"></div></div>';
+    document.head.innerHTML = '<meta id="themeColor" name="theme-color">';
+    document.body.innerHTML = '<div class="mainDrawerHandle"></div><div class="skinHeader"></div><div class="mainDrawer hide"><div class="scrollContainer mainDrawer-scrollContainer"></div></div>';
 });
 
 // A loaded host can be slow to draw; the checks themselves wait on what appears.
@@ -339,11 +341,47 @@ const ACTIONS = {
         answerWith(/\/Items\/program-1$/, { IsSeries: false });
         await recordingHelper.changeRecordingToSeries(apiClient, 'timer-1', 'program-1').catch(ignore);
     },
+    'cancel prompt: cancel this recording': cancelPrompt('canceltimer'),
+    'cancel prompt: cancel the series': cancelPrompt('cancelseriestimer'),
+    'delete a subtitle': async () => {
+        const subtitle = { Type: 'Subtitle', Index: 2, Path: '/media/a.srt', IsExternal: true, Codec: 'srt', DisplayTitle: 'English' };
+        answerWith(/\/Items\/item-1$/, { ...ITEM, MediaStreams: [subtitle], MediaSources: [{ Id: 'item-1', MediaStreams: [subtitle] }] });
+        answerWith(/\/Localization\/cultures$/i, []);
+        subtitleEditor.show('item-1', SERVER_ID).catch(ignore);
+        await press('.subtitleEditorDialog button.btnDelete');
+        await confirmIt();
+    },
+    'Schedules Direct lineup save': guideSave(SchedulesDirect, schedulesDirectHtml, '.formListings'),
+    'XMLTV guide save': guideSave(XmlTv, xmlTvHtml, '.xmltvForm'),
+    'watch-together menu': async () => {
+        (await import('plugins/syncPlay/ui/groupSelectionMenu')).default.show(await mount());
+    },
     'save display settings': saveSettings('display'),
     'save home screen settings': saveSettings('home screen'),
     'save playback settings': saveSettings('playback'),
     'save subtitle settings': saveSettings('subtitle')
 };
+
+function cancelPrompt(choice) {
+    return async () => {
+        recordingHelper.toggleRecording(SERVER_ID, 'program-1', 'timer-1', 'New', 'series-timer-1').catch(ignore);
+        await answer('.dialog [data-id="' + choice + '"]');
+    };
+}
+
+/** A guide provider page that loaded, then cannot re-read the settings it is about to save. */
+function guideSave(Provider, html, form) {
+    return async () => {
+        answerWith(/\/System\/Configuration\/livetv$/, { ListingProviders: [{ Id: 'guide' }], TunerHosts: [] });
+        answerWith(/\/SchedulesDirect\/Countries$/, {});
+        const stage = await mount(html);
+        await new Provider(stage, 'guide', {}).init();
+        const select = stage.querySelector('#selectListing');
+        select?.add(new Option('Lineup', 'lineup-1', true, true));
+        server.refuseWith(/\/System\/Configuration\/livetv$/, 503);
+        fire(stage.querySelector(form), 'submit');
+    };
+}
 
 function recordingButton({ program, button, active }) {
     return async () => {
@@ -454,5 +492,54 @@ describe('an action whose request fails', () => {
             expect(messages()).toContain(REASON);
             expect(spinnerActive()).toBe(false);
         });
+    });
+});
+
+describe('a choice that needs the server first', () => {
+    it('a folder the server says is missing is not chosen', async () => {
+        server.refuseWith(/\/Environment\/ValidatePath$/, 404);
+        const chosen = [];
+        new DirectoryBrowser().show({ path: '/media', callback: path => chosen.push(path) });
+        const form = (await find('#txtDirectoryPickerPath')).closest('form');
+
+        fire(form, 'submit');
+
+        await wait(() => expect(messages()).toContain('PathNotFound'));
+        expect(chosen).toEqual([]);
+    });
+
+    it('the recording editor stays open while asked to confirm, and when the recording is kept', async () => {
+        answerWith(/\/LiveTv\/Timers\/timer-1$/, { Id: 'timer-1', PrePaddingSeconds: 0, PostPaddingSeconds: 0 });
+        let outcome;
+        recordingEditor.show('timer-1', SERVER_ID).then(result => {
+            outcome = result;
+        });
+        await wait(() => expect(spinnerActive()).toBe(false));
+
+        const dismissed = [];
+        const note = event => dismissed.push(event.target.classList.contains('recordingDialog') ? 'editor' : 'question');
+        document.addEventListener('closing', note, true);
+
+        await press('.recordingDialog .btnCancelRecording');
+        await find('.dialog [data-id="ok"]');
+        await new Promise(resolve => setTimeout(resolve, 500));
+        expect(dismissed).toEqual([]);
+        await answer('.dialog [data-id="cancel"]');
+        await new Promise(resolve => setTimeout(resolve, 500));
+
+        document.removeEventListener('closing', note, true);
+        expect(dismissed).toEqual(['question']);
+        expect(outcome).toBeUndefined();
+    });
+
+    it('the record command on a recording in a series offers to cancel the series', async () => {
+        const stage = await mount('<div><button class="itemAction" data-action="record" data-id="program-1" data-type="Program"'
+            + ` data-serverid="${SERVER_ID}" data-timerid="timer-1" data-seriestimerid="series-timer-1">Record</button></div>`);
+        shortcuts.on(stage);
+
+        stage.querySelector('.itemAction').click();
+
+        await find('.dialog [data-id="cancelseriestimer"]');
+        shortcuts.off(stage);
     });
 });

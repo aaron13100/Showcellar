@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-07-19, 2026-07-23, 2026-08-03, 2026-09-08, 2026-09-09.
+// SlopTank modification notice: added or changed by SlopTank on 2026-07-19, 2026-07-23, 2026-08-03, 2026-09-08, 2026-09-09, 2026-12-13.
 import escapeHtml from 'escape-html';
 import Headroom from 'headroom.js';
 // NOTE: Used for jsdoc
@@ -614,8 +614,13 @@ function updateMenuForPageType(isDashboardPage, isLibraryPage) {
     }
 
     if (requiresUserRefresh) {
-        ServerConnections.user(getCurrentApiClient()).then(updateUserInHeader);
+        ServerConnections.user(getCurrentApiClient()).then(updateUserInHeader).catch(logUnreadUser);
     }
+}
+
+/** The header and drawer keep what they show when the user cannot be read. */
+function logUnreadUser(error) {
+    console.warn('[libraryMenu] the current user could not be read', error);
 }
 
 function updateTitle(page) {
@@ -657,7 +662,7 @@ function refreshLibraryDrawer(user) {
         ServerConnections.user(getCurrentApiClient()).then(function (userResult) {
             refreshLibraryInfoInDrawer(userResult);
             updateLibraryMenu(userResult.localUser);
-        });
+        }).catch(logUnreadUser);
     }
 }
 
@@ -851,7 +856,7 @@ Events.on(ServerConnections, 'localusersignedin', function (e, user) {
     ServerConnections.user(currentApiClient).then(function (userResult) {
         currentUser = userResult;
         updateUserInHeader(userResult);
-    });
+    }).catch(logUnreadUser);
 });
 
 Events.on(ServerConnections, 'localusersignedout', function () {

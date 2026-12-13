@@ -1,8 +1,10 @@
+// SlopTank modification notice: added or changed by SlopTank on 2026-12-13.
 import SyncPlaySettingsEditor from './settings/SettingsEditor';
 import loading from '../../../components/loading/loading';
 import toast from '../../../components/toast/toast';
 import actionsheet from '../../../components/actionSheet/actionSheet';
 import globalize from '../../../lib/globalize';
+import { showOpenError } from '../../../components/actionFailure/actionFailure';
 import playbackPermissionManager from './playbackPermissionManager';
 import { pluginManager } from '../../../components/pluginManager';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
@@ -214,13 +216,7 @@ class GroupSelectionMenu {
             } else {
                 this.showNewJoinGroupSelection(button, user, apiClient);
             }
-        }).catch((error) => {
-            console.error(error);
-            loading.hide();
-            toast({
-                text: globalize.translate('MessageSyncPlayNoGroupsAvailable')
-            });
-        });
+        }).catch(showOpenError);
     }
 }
 

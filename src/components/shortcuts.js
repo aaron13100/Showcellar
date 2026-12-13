@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09, 2026-11-29.
+// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09, 2026-11-29, 2026-12-13.
 /**
  * "Shortcut" action handlers for BaseItems.
  */
@@ -406,7 +406,8 @@ function editItem(item, serverId) {
 function onRecordCommand(serverId, id, type, timerId, seriesTimerId) {
     if (type === 'Program' || timerId || seriesTimerId) {
         const programId = type === 'Program' ? id : null;
-        recordingHelper.toggleRecording(serverId, programId, timerId, seriesTimerId);
+        // A card carries no timer status.
+        recordingHelper.toggleRecording(serverId, programId, timerId, null, seriesTimerId);
     }
 }
 

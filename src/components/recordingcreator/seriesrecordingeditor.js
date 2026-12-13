@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09, 2026-12-11.
+// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09, 2026-12-11, 2026-12-13.
 import dialogHelper from '../dialogHelper/dialogHelper';
 import globalize from '../../lib/globalize';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
@@ -29,11 +29,9 @@ let currentItemId;
 let currentServerId;
 
 function deleteTimer(apiClient, timerId) {
-    return new Promise(function (resolve, reject) {
-        loadDynamicModule(() => import('./recordinghelper'),
-            './recordinghelper').then(({ default: recordingHelper }) => {
-            recordingHelper.cancelSeriesTimerWithConfirmation(timerId, apiClient.serverId()).then(resolve, reject);
-        });
+    return loadDynamicModule(() => import('./recordinghelper'),
+        './recordinghelper').then(({ default: recordingHelper }) => {
+        return recordingHelper.cancelSeriesTimerWithConfirmation(timerId, apiClient.serverId());
     });
 }
 
@@ -100,6 +98,9 @@ function init(context) {
         const apiClient = ServerConnections.getApiClient(currentServerId);
         deleteTimer(apiClient, currentItemId).then(function () {
             closeDialog(true);
+        }).catch(function (error) {
+            // Kept, or the failure has been reported: the editor stays open.
+            console.debug('[seriesRecordingEditor] the series was not cancelled', error);
         });
     });
 

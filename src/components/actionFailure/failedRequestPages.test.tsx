@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-12-11.
+// SlopTank modification notice: added or changed by SlopTank on 2026-12-11, 2026-12-13.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { createMemoryHistory } from 'history';
@@ -30,8 +30,9 @@ import dom from 'utils/dom';
 import { toApi } from 'utils/jellyfin-apiclient/compat';
 
 // The app shell from index.html: scripts/libraryMenu reads it when imported.
-await vi.hoisted(async () => {
-    document.body.innerHTML = '<div class="skinHeader"></div><div class="mainDrawer hide"><div class="scrollContainer mainDrawer-scrollContainer"></div></div>';
+vi.hoisted(() => {
+    document.head.innerHTML = '<meta id="themeColor" name="theme-color">';
+    document.body.innerHTML = '<div class="mainDrawerHandle"></div><div class="skinHeader"></div><div class="mainDrawer hide"><div class="scrollContainer mainDrawer-scrollContainer"></div></div>';
 });
 
 const USER = {

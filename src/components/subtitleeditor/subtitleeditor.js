@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09, 2026-12-11.
+// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09, 2026-12-11, 2026-12-13.
 import escapeHtml from 'escape-html';
 
 import { AppFeature } from 'constants/appFeature';
@@ -160,6 +160,9 @@ function fillLanguages(context, apiClient, languages) {
             if (lang) {
                 selectLanguage.value = lang;
             }
+        }).catch(function (error) {
+            // Only the preselection is lost; the dialog works without it.
+            console.warn('[subtitleEditor] the preferred subtitle language could not be read', error);
         });
     }
 }
