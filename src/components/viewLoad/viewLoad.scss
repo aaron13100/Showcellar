@@ -1,4 +1,4 @@
-/* SlopTank modification notice: added or changed by SlopTank on 2026-12-11. */
+/* SlopTank modification notice: added or changed by SlopTank on 2026-12-11, 2026-12-13. */
 .viewLoadError {
     box-sizing: border-box;
     width: 100%;
@@ -19,4 +19,10 @@
     position: relative;
     z-index: 1;
     padding-top: 7em;
+}
+
+/* With no title drawn there is no item yet, and the page layout is only an empty
+   ribbon under the reason. A browser without :has() keeps the ribbon. */
+.itemDetailPage > .viewLoadError ~ .detailPageWrapperContainer:has(.nameContainer:empty) {
+    display: none;
 }
