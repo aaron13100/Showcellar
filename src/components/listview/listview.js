@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-11-29.
+// SlopTank modification notice: added or changed by SlopTank on 2026-11-29, 2026-12-13.
 /**
  * Module for display list view.
  * @module components/listview/listview
@@ -331,6 +331,10 @@ export function getListViewHtml(options) {
             html += '</div>';
         }
 
+        // Summaries are server-supplied markdown that may carry HTML: render once, sanitized, for both places that show it
+        // eslint-disable-next-line sonarjs/disabled-auto-escaping
+        const overview = enableOverview && item.Overview ? DOMPurify.sanitize(markdownIt({ html: true }).render(item.Overview)) : '';
+
         const textlines = [];
 
         if (options.showProgramDateTime) {
@@ -427,9 +431,7 @@ export function getListViewHtml(options) {
             html += '</div>';
         }
 
-        if (enableOverview && item.Overview) {
-            // eslint-disable-next-line sonarjs/disabled-auto-escaping
-            const overview = DOMPurify.sanitize(markdownIt({ html: true }).render(item.Overview || ''));
+        if (overview) {
             html += '<div class="secondary listItem-overview listItemBodyText">';
             html += '<bdi>' + overview + '</bdi>';
             html += '</div>';
@@ -493,9 +495,9 @@ export function getListViewHtml(options) {
         if (enableContentWrapper) {
             html += '</div>';
 
-            if (enableOverview && item.Overview) {
+            if (overview) {
                 html += '<div class="listItem-bottomoverview secondary">';
-                html += '<bdi>' + item.Overview + '</bdi>';
+                html += '<bdi>' + overview + '</bdi>';
                 html += '</div>';
             }
         }
