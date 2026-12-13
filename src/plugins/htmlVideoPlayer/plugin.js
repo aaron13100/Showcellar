@@ -2195,13 +2195,17 @@ export class HtmlVideoPlayer {
      * @returns {void}
      */
     updateSecondarySubtitleLayout() {
+        const primaryAssRenderer = this.#currentAssRenderers[PRIMARY_TEXT_TRACK_INDEX];
+        const secondaryAssRenderer = this.#currentAssRenderers[SECONDARY_TEXT_TRACK_INDEX];
+        if (!primaryAssRenderer && !secondaryAssRenderer && !this.#videoSecondarySubtitlesElem) {
+            return;
+        }
+
         const videoBounds = this.#mediaElement?.getBoundingClientRect();
         if (!videoBounds?.width || !videoBounds.height) {
             return;
         }
 
-        const primaryAssRenderer = this.#currentAssRenderers[PRIMARY_TEXT_TRACK_INDEX];
-        const secondaryAssRenderer = this.#currentAssRenderers[SECONDARY_TEXT_TRACK_INDEX];
         if (primaryAssRenderer) {
             this.setAssRendererVerticalPosition(primaryAssRenderer);
         }
