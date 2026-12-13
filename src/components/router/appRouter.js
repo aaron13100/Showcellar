@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-07-18, 2026-07-19, 2026-07-23, 2026-07-24, 2026-07-31, 2026-08-03, 2026-08-11, 2026-08-12, 2026-08-29, 2026-09-04, 2026-09-09, 2026-11-01, 2026-11-15.
+// SlopTank modification notice: added or changed by SlopTank on 2026-07-18, 2026-07-19, 2026-07-23, 2026-07-24, 2026-07-31, 2026-08-03, 2026-08-11, 2026-08-12, 2026-08-29, 2026-09-04, 2026-09-09, 2026-11-01, 2026-11-15, 2026-12-13.
 import { CollectionType } from '@jellyfin/sdk/lib/generated-client/models/collection-type';
 
 import { setBackdropTransparency } from '../backdrop/backdrop';
@@ -600,7 +600,8 @@ export class AppRouter {
                 return this.replace(path);
             }
             this.canonicalizeAddressBar(target, {
-                canonicalizedFrom: '/web/video',
+                // The URL the view was just retargeted to.
+                canonicalizedFrom: target,
                 permalinkTarget: undefined
             });
             return Promise.resolve();

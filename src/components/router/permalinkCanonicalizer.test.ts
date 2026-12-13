@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-08-03, 2026-08-11, 2026-09-09, 2026-11-04, 2026-11-15.
+// SlopTank modification notice: added or changed by SlopTank on 2026-08-03, 2026-08-11, 2026-09-09, 2026-11-04, 2026-11-15, 2026-12-13.
 import axios, { type AxiosAdapter, type AxiosRequestConfig, type AxiosResponse } from 'axios';
 import { createBrowserHistory, type History } from 'history';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -118,7 +118,7 @@ describe('canonicalizeLegacyGuidRoute', () => {
         // The handoff is what stops the destination route rebuilding the view
         // and re-querying the item just opened here.
         expect(rewrites[0].state).toEqual({
-            canonicalizedFrom: '/web/details',
+            canonicalizedFrom: '/web/details?id=item-1&serverId=server-1',
             permalinkTarget: {
                 permalinkId: 'tt0062622',
                 itemId: 'item-1',
@@ -149,7 +149,8 @@ describe('canonicalizeLegacyGuidRoute', () => {
         // `basename: getDeploymentBasePath()` and prepends it itself, so
         // including it here would produce /sloptank/sloptank/w/...
         expect(rewrites[0].path).toBe('/w/sk-2f3k2m9qbd8x4w1r0ehtyc5vnz?t=0');
-        expect((rewrites[0].state as { canonicalizedFrom: string }).canonicalizedFrom).toBe('/web/video');
+        expect((rewrites[0].state as { canonicalizedFrom: string }).canonicalizedFrom)
+            .toBe('/web/video?id=item-1&serverId=server-1&t=0');
     });
 
     it('shows a safe external URL before durable ensure finishes', async () => {
@@ -218,6 +219,23 @@ describe('canonicalizeLegacyGuidRoute', () => {
         await expect(canonicalizing).resolves.toBe(false);
         expect(window.location.pathname).toBe('/web/video');
         expect(rewrites).toEqual([]);
+    });
+
+    it('does not respell another item\'s route when a slow page load finishes late', async () => {
+        const { api, calls } = createApi();
+        // item-1's page was still loading when the user opened item-2.
+        history.replace('/web/details?id=item-2&serverId=server-1');
+        rewrites.length = 0;
+
+        await expect(canonicalizeLegacyGuidRoute({
+            api,
+            item: { Id: 'item-1', ServerId: 'server-1', Type: 'Season', ProviderIds: { Tvdb: '2043488' } },
+            kind: 'info',
+            userId: USER_ID
+        })).resolves.toBe(false);
+
+        expect(rewrites).toEqual([]);
+        expect(calls).toEqual([]);
     });
 
     it('does not label a different item with the alias it was minting', async () => {

@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-08-03, 2026-08-11, 2026-09-09, 2026-11-04, 2026-11-15, 2026-12-06.
+// SlopTank modification notice: added or changed by SlopTank on 2026-08-03, 2026-08-11, 2026-09-09, 2026-11-04, 2026-11-15, 2026-12-06, 2026-12-13.
 import type { Api } from '@jellyfin/sdk/lib/api';
 import type { BaseItemDto } from '@jellyfin/sdk/lib/generated-client/models/base-item-dto';
 
@@ -42,7 +42,9 @@ export async function canonicalizeLegacyGuidRoute({ api, item, kind, userId }: {
 
     const legacyRoute = kind === 'info' ? 'details' : 'video';
     const legacyPath = withDeploymentBase(`/web/${legacyRoute}`);
-    if (window.location.pathname !== legacyPath) {
+    // The load that got here may finish after the user opened another item on
+    // the very same legacy route, whose address must not get this item's alias.
+    if (window.location.pathname !== legacyPath || isRoutedToAnotherItem(itemId)) {
         return false;
     }
 
@@ -67,12 +69,8 @@ export async function canonicalizeLegacyGuidRoute({ api, item, kind, userId }: {
             return false;
         }
 
-        // Same pathname is not the same content: the user may have moved to
-        // another item on the very same legacy route while the ensure was in
-        // flight. Rewriting then would label item B with item A's alias.
-        // eslint-disable-next-line compat/compat -- URLSearchParams is already required throughout the supported web client.
-        const routedItemId = new URLSearchParams(window.location.search).get('id');
-        if (routedItemId && routedItemId !== itemId) {
+        // Same pathname is not the same content, here as above.
+        if (isRoutedToAnotherItem(itemId)) {
             return false;
         }
         replaceAddressBar(kind, aliases.canonicalId, target);
@@ -85,15 +83,23 @@ export async function canonicalizeLegacyGuidRoute({ api, item, kind, userId }: {
     }
 }
 
+/** Whether the address names an item, and it is not this one. */
+function isRoutedToAnotherItem(itemId: string): boolean {
+    // eslint-disable-next-line compat/compat -- URLSearchParams is already required throughout the supported web client.
+    const routedItemId = new URLSearchParams(window.location.search).get('id');
+    return !!routedItemId && routedItemId !== itemId;
+}
+
 /**
  * The handoff a canonicalization carries to the permalink route it lands on.
  *
- * `canonicalizedFrom` is the router PATHNAME the view on screen answered to at
- * the moment the rewrite was judged cosmetic; ViewManagerPage re-checks it
- * against the view actually on screen so a stale rewrite cannot suppress a
- * genuine view load. Pathname rather than full URL because a permalink route
- * feeds the legacy controller rewritten `?id=&serverId=` parameters, so the
- * view's recorded URL never carries the address bar's own query string.
+ * `canonicalizedFrom` is the URL the view on screen answered to at the moment
+ * the rewrite was judged cosmetic; ViewManagerPage re-checks it against the
+ * view actually on screen so a stale rewrite cannot suppress a genuine view
+ * load. It is the view's recorded URL, not the address bar's, because a
+ * permalink route feeds the legacy controller rewritten `?id=&serverId=`
+ * parameters. It stays in the history entry, so Back and Forward re-check it
+ * too, against whatever view is on screen by then.
  *
  * `permalinkTarget` is the item the alias was just minted for, so the
  * destination route can use the existing item without an unnecessary query.
@@ -150,27 +156,28 @@ export function permalinkCanonicalizationHandoff(
 }
 
 /**
- * The pathname a rewrite claims the view on screen answers to.
+ * The URL a rewrite claims the view on screen answers to.
  *
- * That is the view's own path, not the address bar's. The two agree except when
+ * That is the view's own URL, not the address bar's. The two agree except when
  * the address bar is ahead of the view: the first rewrite (the guessed provider
  * address) crosses routes, so the connection gate runs before the destination
  * mounts and ViewManagerPage retargets the view, and a title whose server
  * address is a different alias gets its second rewrite in that gap (181 ms
  * after the first against a 385 ms retarget, measured 2026-12-05). Claiming the
- * address bar's path then named a path the view never answered to, ViewManagerPage
+ * address bar's URL then named one the view never answered to, ViewManagerPage
  * found the claim false and rebuilt the view, and the rebuild stopped the movie
- * that had just started. Claiming the view's own path stays true whichever of
+ * that had just started. Claiming the view's own URL stays true whichever of
  * the two rewrites reaches the view first, because the view remembers every
  * address it was re-labelled from (see viewContainer.currentViewAnswersTo).
  *
- * @returns The path of the view on screen, or the address bar's when no view
+ * @returns The URL of the view on screen, or the address bar's when no view
  *   has been loaded yet (nothing then answers to the claim, so the destination
  *   loads normally).
  */
-function pathnameClaimedForRewrite(): string {
+function urlClaimedForRewrite(): string {
     // Router paths are basename-relative; window.location's is not.
-    return viewManager.currentViewPath() ?? stripDeploymentBase(window.location.pathname);
+    return viewManager.currentViewUrl()
+        ?? `${stripDeploymentBase(window.location.pathname)}${window.location.search}`;
 }
 
 function replaceAddressBar(
@@ -187,7 +194,7 @@ function replaceAddressBar(
     }
 
     const state: PermalinkCanonicalizationState = {
-        canonicalizedFrom: pathnameClaimedForRewrite(),
+        canonicalizedFrom: urlClaimedForRewrite(),
         permalinkTarget: { permalinkId, ...target }
     };
 

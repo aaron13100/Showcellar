@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-08-03, 2026-08-11, 2026-08-12, 2026-09-08, 2026-09-09, 2026-09-23, 2026-11-01, 2026-11-15, 2026-12-04, 2026-12-06.
+// SlopTank modification notice: added or changed by SlopTank on 2026-08-03, 2026-08-11, 2026-08-12, 2026-09-08, 2026-09-09, 2026-09-23, 2026-11-01, 2026-11-15, 2026-12-04, 2026-12-06, 2026-12-13.
 import { Action } from 'history';
 import { FunctionComponent, useEffect } from 'react';
 import { useLocation, useNavigationType } from 'react-router-dom';
@@ -154,14 +154,15 @@ const ViewManagerPage: FunctionComponent<ViewManagerPageProps> = ({
             // outgoing view, and the video OSD stops playback on that event,
             // so tidying the address bar would end the movie.
             //
-            // `canonicalizedFrom` is the pathname the view on screen answered
-            // to when the canonicalizer judged the change cosmetic. Re-checking
-            // it against the view that is on screen NOW is what makes the claim
+            // `canonicalizedFrom` is the URL the view on screen answered to
+            // when the canonicalizer judged the change cosmetic. Re-checking it
+            // against the view that is on screen NOW is what makes the claim
             // falsifiable: if the user navigated away while the alias was
-            // being minted, or this is a fresh load of a pasted permalink, that
-            // view never answered to the path and the view loads normally. The
-            // view may have been re-labelled by an earlier rewrite in the same
-            // chain since, which does not make the claim false.
+            // being minted, has since come Back to this entry from another
+            // page, or this is a fresh load of a pasted permalink, that view
+            // never answered to the URL and the view is loaded or restored.
+            // The view may have been re-labelled by an earlier rewrite in the
+            // same chain since, which does not make the claim false.
             const canonicalizedFrom = (location.state as { canonicalizedFrom?: string } | null)?.canonicalizedFrom;
             if (canonicalizedFrom && viewManager.currentViewAnswersTo(canonicalizedFrom)) {
                 console.debug('[ViewManagerPage] retargeting view [%s] to [%s]', view, viewOptions.url);

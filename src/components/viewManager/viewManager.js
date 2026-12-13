@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-08-11, 2026-09-09, 2026-12-06.
+// SlopTank modification notice: added or changed by SlopTank on 2026-08-11, 2026-09-09, 2026-12-06, 2026-12-13.
 import * as viewContainer from '../viewContainer';
 import focusManager from '../focusManager';
 import layoutManager from '../layoutManager';
@@ -188,25 +188,15 @@ class ViewManager {
     }
 
     /**
-     * The path the on-screen view answers to now, or null when none has been
-     * loaded.
-     *
-     * @returns {string|null} The path of the on-screen view's recorded URL.
-     */
-    currentViewPath() {
-        return viewContainer.getCurrentViewPath();
-    }
-
-    /**
-     * Whether the on-screen view has answered to `path`, under that address or
+     * Whether the on-screen view has answered to `url`, under that address or
      * under any it was re-labelled from; what makes a rewrite's claim about the
      * view stay true when an earlier rewrite in its chain is consumed first.
      *
-     * @param {string} path A router path, without query string.
-     * @returns {boolean} True when the on-screen view has answered to `path`.
+     * @param {string} url A view URL, as currentViewUrl() reports it.
+     * @returns {boolean} True when the on-screen view has answered to `url`.
      */
-    currentViewAnswersTo(path) {
-        return viewContainer.currentViewAnswersTo(path);
+    currentViewAnswersTo(url) {
+        return viewContainer.currentViewAnswersTo(url);
     }
 
     /**
