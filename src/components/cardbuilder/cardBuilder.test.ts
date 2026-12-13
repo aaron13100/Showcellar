@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-11-29, 2026-12-02.
+// SlopTank modification notice: added or changed by SlopTank on 2026-11-29, 2026-12-02, 2026-12-13.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import globalize from 'lib/globalize';
@@ -10,7 +10,9 @@ import type { ItemDto } from 'types/base/models/item-dto';
 import type { CardOptions } from 'types/cardOptions';
 import { CardShape } from 'utils/card';
 
-import { getAirTimeText, getCardFooterText, getCardsHtml, getItemCountsHtml } from './cardBuilder';
+import { getCardsHtml } from './cardBuilder';
+import { getAirTimeText, getCardFooterText } from './cardFooterText';
+import { getItemCountsHtml } from './itemCountsText';
 
 const serverAddress = 'https://jellyfin.test.invalid';
 const api = new CookieSessionApiClient(serverAddress, 'SlopTank Web Tests', '0.0.0-test', 'Vitest', 'test-runner-id');
