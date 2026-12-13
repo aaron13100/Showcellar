@@ -13,6 +13,7 @@ import globalize from 'lib/globalize';
 
 import itemHelper from '../itemHelper';
 import { isUsingLiveTvNaming } from './cardBuilderUtils';
+import { getInfoLabelHtml } from './infoLabel';
 import { getItemCountsHtml } from './itemCountsText';
 
 /**
@@ -60,6 +61,20 @@ function getCardTextLines(lines, cssClass, forceLines, isOuterFooter, maxLines) 
     }
 
     return html;
+}
+
+/**
+ * Wraps a card's words and the Info label in one link to the item's page.
+ * @param {string} linkClass - CSS classes of the link.
+ * @param {string} wordsHtml - The card's text lines, possibly empty.
+ * @param {Object} link - Where the link goes.
+ * @param {string} link.href - The item's page.
+ * @param {boolean} link.keyboardStop - Whether this is the card's keyboard stop for that page.
+ * @returns {string} HTML markup of the link.
+ */
+function getInfoFooterHtml(linkClass, wordsHtml, { href, keyboardStop }) {
+    const tabIndex = keyboardStop ? '' : ' tabindex="-1"';
+    return `<a class="${linkClass} cardFooterLink-withInfo itemAction" data-action="${ItemAction.Link}" href="${escapeHtml(href)}"${tabIndex}><div class="cardFooterWords">${wordsHtml}</div>${getInfoLabelHtml()}</a>`;
 }
 
 /**
@@ -305,8 +320,12 @@ export function getCardFooterText(item, apiClient, options, footerClass, progres
         html += progressHtml;
     }
 
-    if (html && flags.isOuterFooter && urls.href) {
+    if (flags.isOuterFooter && urls.href && (html || urls.infoLabel)) {
         const linkClass = urls.logoUrl || options.cardLayout ? footerClass + ' cardFooterLink' : 'cardFooterLink';
+        if (urls.infoLabel) {
+            return getInfoFooterHtml(linkClass, html, urls);
+        }
+
         return `<a class="${linkClass} itemAction" data-action="${ItemAction.Link}" href="${escapeHtml(urls.href)}" tabindex="-1">${html}</a>`;
     }
 
@@ -318,4 +337,34 @@ export function getCardFooterText(item, apiClient, options, footerClass, progres
     }
 
     return html;
+}
+
+/**
+ * Builds what goes below a card's picture: its words and, where the picture plays, the Info link.
+ * @param {Object} item - Item used to generate the footer.
+ * @param {Object} apiClient - API client instance.
+ * @param {Object} options - Card rendering options.
+ * @param {Object} card - What the card already worked out.
+ * @param {string} card.progressHtml - Progress bar still to be drawn, if any.
+ * @param {boolean} card.forceName - Whether the name must be shown.
+ * @param {string} card.imgUrl - The picture's URL.
+ * @param {string} [card.logoUrl] - The channel or series logo.
+ * @param {string} [card.href] - Where the words go.
+ * @param {Object} [card.infoLink] - The link that carries the Info label.
+ * @returns {string} HTML markup of the footer.
+ */
+export function getOuterCardFooter(item, apiClient, options, { progressHtml, forceName, imgUrl, logoUrl, href, infoLink }) {
+    if (options.overlayText) {
+        // The words sit on the picture, so only the Info label goes below it
+        return infoLink ? getInfoFooterHtml('cardFooterLink', '', infoLink) : '';
+    }
+
+    let footerClass = options.cardLayout ? 'cardFooter' : 'cardFooter cardFooter-transparent';
+    if (logoUrl) {
+        footerClass += ' cardFooter-withlogo';
+    }
+
+    return getCardFooterText(item, apiClient, options, footerClass, progressHtml,
+        { forceName, overlayText: options.overlayText, isOuterFooter: true },
+        { imgUrl, logoUrl: options.cardLayout ? logoUrl : null, href, ...infoLink });
 }

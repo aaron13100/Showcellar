@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-09-21, 2026-09-22, 2026-09-24, 2026-09-26, 2026-09-27, 2026-11-15, 2026-11-29, 2026-12-02.
+// SlopTank modification notice: added or changed by SlopTank on 2026-09-21, 2026-09-22, 2026-09-24, 2026-09-26, 2026-09-27, 2026-11-15, 2026-11-29, 2026-12-02, 2026-12-13.
 /**
  * Regression coverage for "Remove from Continue Watching" (queue task
  * t_260913_214241_633, owner request 2026-09-13, upstream feature request
@@ -353,7 +353,7 @@ test.describe('touch navigation', () => {
         await expect(card).toBeVisible();
         await expect(page.locator('html')).toHaveClass(/layout-mobile/);
         // The resume card's Details control leads to the item menu on touch.
-        await card.locator('.cardOverlayButton-info').tap();
+        await card.locator('.cardFooterLink-withInfo').tap();
         const trigger = page.locator('.btnMoreCommands:visible');
         await expect(trigger).toBeVisible();
         await trigger.scrollIntoViewIfNeeded();

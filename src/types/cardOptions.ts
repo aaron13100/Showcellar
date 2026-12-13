@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-11-29, 2026-12-02.
+// SlopTank modification notice: added or changed by SlopTank on 2026-11-29, 2026-12-02, 2026-12-13.
 import type { BaseItemKind } from '@jellyfin/sdk/lib/generated-client/models/base-item-kind';
 import type { ImageType } from '@jellyfin/sdk/lib/generated-client/models/image-type';
 import type { UserItemDataDto } from '@jellyfin/sdk/lib/generated-client/models/user-item-data-dto';
@@ -95,7 +95,6 @@ export interface CardOptions {
     enableContentWrapper?: boolean;
     enableOverview?: boolean;
     enablePlayedButton?: boolean;
-    infoButton?: boolean;
     imageSize?: string;
     enableSideMediaInfo?: boolean;
     imagePlayButton?: boolean;

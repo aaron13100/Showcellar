@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-11-29.
+// SlopTank modification notice: added or changed by SlopTank on 2026-11-29, 2026-12-13.
 /** Interaction policy for the shared card and list renderers. */
 import { appRouter } from 'components/router/appRouter';
 import { ItemAction } from 'constants/itemAction';
@@ -16,6 +16,10 @@ type TileActionItem = Partial<ItemDto> & { url?: string };
 
 type PlayAction = ItemAction.Resume | ItemAction.Play;
 
+/**
+ * `primary` is what the picture does; the words always go to `href`.
+ * `infoButton` means "draw the Info label inside the words link".
+ */
 interface TileAction {
     primary: 'details' | PlayAction;
     playButton: PlayAction | null;

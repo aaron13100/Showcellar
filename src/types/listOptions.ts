@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-11-29, 2026-12-02.
+// SlopTank modification notice: added or changed by SlopTank on 2026-11-29, 2026-12-02, 2026-12-13.
 import type { CollectionType } from '@jellyfin/sdk/lib/generated-client/models/collection-type';
 import type { ItemSortBy } from '@jellyfin/sdk/lib/generated-client/models/item-sort-by';
 
@@ -33,7 +33,6 @@ export interface ListOptions extends TextLineOpts {
     disableIndicators?: boolean;
     imagePlayButton?: boolean;
     addToListButton?: boolean;
-    infoButton?: boolean;
     enableUserDataButtons?: boolean;
     moreButton?: boolean;
     rightButtons?: {

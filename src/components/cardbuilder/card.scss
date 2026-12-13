@@ -1,4 +1,4 @@
-/* SlopTank modification notice: added or changed by SlopTank on 2026-11-29, 2026-12-02. */
+/* SlopTank modification notice: added or changed by SlopTank on 2026-11-29, 2026-12-02, 2026-12-13. */
 button {
     -webkit-border-fit: border !important;
 }
@@ -460,6 +460,9 @@ button::-moz-focus-inner {
 .cardOverlayButton-br {
     position: absolute;
     bottom: 0;
+    flex-wrap: wrap;
+    justify-content: center;
+    max-width: 100%;
 
     [dir="ltr"] & {
         right: 0;
@@ -468,6 +471,11 @@ button::-moz-focus-inner {
     [dir="rtl"] & {
         left: 0;
     }
+}
+
+.cardOverlayButton-actions {
+    flex-wrap: wrap;
+    justify-content: center;
 }
 
 .cardOverlayButtonIcon {
@@ -833,6 +841,22 @@ button::-moz-focus-inner {
     border-radius: 0.2em;
 
     pointer-events: none;
+
+    /* Lets the button bar answer to the picture's own width; the box is sized by its insets */
+    container-type: inline-size;
+}
+
+/* With a mouse, a picture too narrow for four round buttons side by side draws the bar smaller. Touch keeps its full tap size. */
+@media (hover: hover) and (pointer: fine) {
+    @container (max-width: 159px) {
+        .cardOverlayButton-br {
+            font-size: 75%;
+        }
+
+        .cardOverlayButton-actions .cardOverlayButton {
+            padding-block: 0;
+        }
+    }
 }
 
 .visualCardBox .blurhash-canvas,
@@ -846,21 +870,9 @@ button::-moz-focus-inner {
     pointer-events: auto;
 }
 
-.cardOverlayButton-hover,
-.cardOverlayButton-info {
+.cardOverlayButton-hover {
     background: transparent;
     padding: 0.25em;
-}
-
-.cardOverlayButton-info {
-    position: absolute;
-    inset-block-start: 0;
-    inset-inline-end: 0;
-    text-decoration: none;
-}
-
-.cardScalable-withInfo .cardIndicators {
-    inset-inline-end: 2.4em;
 }
 
 .cardOverlayButton-desktop {
@@ -909,6 +921,12 @@ button::-moz-focus-inner {
             opacity: 1;
             pointer-events: auto;
         }
+    }
+
+    /* Where the picture plays, the play sign is there without hovering */
+    .card-playbackTile .cardOverlayFab-primary.cardOverlayButton-hover {
+        opacity: 1;
+        pointer-events: auto;
     }
 
     .cardOverlayFab-primary:hover {

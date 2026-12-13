@@ -8,12 +8,15 @@ import DOMPurify from 'dompurify';
 import escapeHtml from 'escape-html';
 import markdownIt from 'markdown-it';
 
+import { ItemAction } from 'constants/itemAction';
+
+import { getInfoLabelHtml } from '../cardbuilder/infoLabel';
 import itemHelper from '../itemHelper';
 import mediaInfo from '../mediainfo/mediainfo';
 import layoutManager from '../layoutManager';
 import datetime from '../../scripts/datetime';
 
-function getTextLinesHtml(textlines, isLargeStyle) {
+function getTextLinesHtml(textlines, isLargeStyle, titleSuffixHtml) {
     let html = '';
 
     const largeTitleTagName = layoutManager.tv ? 'h2' : 'div';
@@ -38,7 +41,8 @@ function getTextLinesHtml(textlines, isLargeStyle) {
 
         elem.classList.add('listItemBodyText');
 
-        elem.innerHTML = '<bdi>' + escapeHtml(text) + '</bdi>';
+        // The first line shown is the row's title
+        elem.innerHTML = '<bdi>' + escapeHtml(text) + '</bdi>' + (html ? '' : titleSuffixHtml);
 
         html += elem.outerHTML;
     }
@@ -137,10 +141,24 @@ function getCreditLines(item, options) {
     return lines;
 }
 
-/** Summaries are server-supplied markdown that may carry HTML, so they are only ever shown sanitized. */
-function getOverviewMarkup(item) {
+/**
+ * Summaries are server-supplied markdown that may carry HTML, so they are only ever shown sanitized.
+ * Inside a link they also lose their own links: a link within a link ends the outer one early.
+ */
+function getOverviewMarkup(item, insideLink) {
     // eslint-disable-next-line sonarjs/disabled-auto-escaping
-    return DOMPurify.sanitize(markdownIt({ html: true }).render(item.Overview));
+    const html = markdownIt({ html: true }).render(item.Overview);
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- DOMPurify's own config key
+    return DOMPurify.sanitize(html, insideLink ? { FORBID_TAGS: ['a', 'area'] } : {});
+}
+
+/** One block of a row's words. Where the picture plays, the block is a link to the item's page. */
+function getWordsBlockHtml(cssClass, contentHtml, href, attributes = '') {
+    if (!href) {
+        return `<div class="${cssClass}">${contentHtml}</div>`;
+    }
+
+    return `<a class="${cssClass} itemAction" data-action="${ItemAction.Link}" href="${escapeHtml(href)}"${attributes}>${contentHtml}</a>`;
 }
 
 /**
@@ -148,10 +166,15 @@ function getOverviewMarkup(item) {
  * @param {object} item - The row's item.
  * @param {object} options - List rendering options.
  * @param {object} style - How the list is laid out.
+ * @param {boolean} style.isLargeStyle - Whether the pictures are large.
+ * @param {boolean} style.enableSideMediaInfo - Whether the media details sit beside the text column.
+ * @param {{href: string, isLink: boolean}} [style.info] - Set on rows whose picture plays: the item's
+ * page, and whether the words are the link to it (false where the whole row already is).
  * @returns {{bodyHtml: string, bottomOverviewHtml: string}} The text column, and the summary shown under the row on narrow screens.
  */
-export function getListItemText(item, options, { isLargeStyle, enableSideMediaInfo }) {
-    const overview = options.enableOverview && item.Overview ? getOverviewMarkup(item) : '';
+export function getListItemText(item, options, { isLargeStyle, enableSideMediaInfo, info }) {
+    const href = info?.isLink ? info.href : null;
+    const overview = options.enableOverview && item.Overview ? getOverviewMarkup(item, !!href) : '';
     const textlines = [
         ...getScheduleLines(item, options),
         ...getTitleLines(item, options),
@@ -164,9 +187,7 @@ export function getListItemText(item, options, { isLargeStyle, enableSideMediaIn
         cssClass += ' listItemBody-noleftpadding';
     }
 
-    let html = `<div class="${cssClass}">`;
-
-    html += getTextLinesHtml(textlines, isLargeStyle);
+    let html = getTextLinesHtml(textlines, isLargeStyle, info ? getInfoLabelHtml() : '');
 
     if (options.mediaInfo !== false && !enableSideMediaInfo) {
         const mediaInfoClass = 'secondary listItemMediaInfo listItemBodyText';
@@ -187,15 +208,10 @@ export function getListItemText(item, options, { isLargeStyle, enableSideMediaIn
         html += '</div>';
     }
 
-    html += '</div>';
+    // The text column is the keyboard stop for the item's page; the narrow-screen summary repeats it
+    const bottomOverviewHtml = overview ?
+        getWordsBlockHtml('listItem-bottomoverview secondary', '<bdi>' + overview + '</bdi>', href, ' tabindex="-1"') :
+        '';
 
-    let bottomOverviewHtml = '';
-
-    if (overview) {
-        bottomOverviewHtml += '<div class="listItem-bottomoverview secondary">';
-        bottomOverviewHtml += '<bdi>' + overview + '</bdi>';
-        bottomOverviewHtml += '</div>';
-    }
-
-    return { bodyHtml: html, bottomOverviewHtml };
+    return { bodyHtml: getWordsBlockHtml(cssClass, html, href), bottomOverviewHtml };
 }

@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09, 2026-12-04.
+// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09, 2026-12-04, 2026-12-13.
 import escapeHtml from 'escape-html';
 
 import cardBuilder from 'components/cardbuilder/cardBuilder';
@@ -72,16 +72,13 @@ function loadResume(page, userId, parentId) {
         EnableTotalRecordCount: false
     };
     ApiClient.getItems(userId, options).then(function (result) {
-        if (result.Items.length) {
-            page.querySelector('#resumableSection').classList.remove('hide');
-        } else {
-            page.querySelector('#resumableSection').classList.add('hide');
-        }
+        page.querySelector('#resumableSection').classList.toggle('hide', !result.Items.length);
 
         const allowBottomPadding = !enableScrollX();
         const container = page.querySelector('#resumableItems');
         cardBuilder.buildCards(result.Items, {
             itemsContainer: container,
+            surface: 'continueWatching',
             preferThumb: true,
             shape: getBackdropShape(enableScrollX()),
             scalable: true,

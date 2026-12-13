@@ -1,0 +1,75 @@
+/* SlopTank modification notice: added or changed by SlopTank on 2026-12-13. */
+.infoLabel {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 0.3em;
+    box-sizing: border-box;
+    min-height: 28px;
+    padding: 0 0.75em 0 0.45em;
+    border: 1px solid rgba(128, 128, 128, 0.75);
+    border-radius: 100em;
+    font-size: 85%;
+    font-weight: normal;
+    line-height: 1;
+    white-space: nowrap;
+}
+
+.infoLabel-icon.material-icons {
+    font-size: 1.3em;
+}
+
+/* A card's words and its Info label are one link to the item's page */
+.cardFooterLink.cardFooterLink-withInfo {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.4em;
+    padding-block-start: 0.35em;
+
+    .infoLabel {
+        margin-inline-end: 0.5em;
+    }
+
+    &:focus-visible {
+        outline: 2px solid currentcolor;
+        outline-offset: -2px;
+    }
+}
+
+.cardFooterWords {
+    flex: 1;
+    min-width: 0;
+
+    .cardTextCentered {
+        text-align: start !important;
+    }
+}
+
+.cardOverlayContainer .cardOverlayButton-barInfo {
+    align-self: center;
+    padding: 0.25em;
+    text-decoration: none;
+
+    .infoLabel {
+        background: rgba(0, 0, 0, 0.7);
+    }
+}
+
+/* On a very narrow picture the Info row gives its spacing back, so it stays off the play sign */
+@container (max-width: 159px) {
+    .cardOverlayContainer .cardOverlayButton-barInfo {
+        padding-block: 0;
+    }
+}
+
+@media (pointer: coarse) {
+    .cardFooterLink.cardFooterLink-withInfo {
+        min-height: 44px;
+    }
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .cardFooterLink-withInfo:hover .cardFooterWords .cardText {
+        text-decoration: underline;
+    }
+}

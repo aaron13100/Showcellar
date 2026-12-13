@@ -166,6 +166,8 @@ export function getListViewHtml(options) {
         const clickEntireItem = layoutManager.tv && !href && !tileAction.infoButton;
         const outerTagName = clickEntireItem ? 'button' : 'div';
         const imagePlayAction = (tileAction.infoButton || options.imagePlayButton) && tileAction.playButton;
+        // Where the picture plays, the words are the way to the item's page
+        const info = tileAction.infoButton && tileAction.href ? { href: tileAction.href, isLink: !href } : null;
 
         let html = '';
 
@@ -294,7 +296,7 @@ export function getListViewHtml(options) {
             html += '</div>';
         }
 
-        const { bodyHtml, bottomOverviewHtml } = getListItemText(item, options, { isLargeStyle, enableSideMediaInfo });
+        const { bodyHtml, bottomOverviewHtml } = getListItemText(item, options, { isLargeStyle, enableSideMediaInfo, info });
         html += bodyHtml;
 
         if (options.mediaInfo !== false && enableSideMediaInfo) {
@@ -342,10 +344,6 @@ export function getListViewHtml(options) {
 
             if (options.moreButton !== false) {
                 html += `<button is="paper-icon-button-light" class="listItemButton itemAction" data-action="${ItemAction.Menu}" title="${globalize.translate('ButtonMore')}"><span class="material-icons more_vert" aria-hidden="true"></span></button>`;
-            }
-
-            if ((tileAction.infoButton || options.infoButton) && tileAction.href) {
-                html += `<a class="listItemButton paper-icon-button-light listItemInfo itemAction" data-action="${ItemAction.Link}" href="${escapeHtml(tileAction.href)}" title="${globalize.translate('Details')}"><span class="material-icons info" aria-hidden="true"></span></a>`;
             }
         }
         html += '</div>';

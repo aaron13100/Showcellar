@@ -41,7 +41,8 @@ import {
     resolveCardImageContainerCssClasses,
     resolveMixedShapeByAspectRatio
 } from './cardBuilderUtils';
-import { getCardFooterText } from './cardFooterText';
+import { getCardFooterText, getOuterCardFooter } from './cardFooterText';
+import { getInfoLabelHtml } from './infoLabel';
 import { loadDynamicModule } from 'utils/dynamicImport';
 
 const enableFocusTransform = !browser.slow && !browser.edge;
@@ -425,6 +426,9 @@ function buildCard(index, item, apiClient, options) {
     });
 
     const href = action === ItemAction.Link ? tileAction.href : null;
+    // Where the picture plays, the words are the way to the item's page. A picture that
+    // is itself that link already holds the keyboard stop.
+    const infoLink = tileAction.infoButton && tileAction.href ? { href: tileAction.href, keyboardStop: !href, infoLabel: true } : null;
     let shape = options.shape;
 
     if (shape === 'mixed') {
@@ -444,12 +448,9 @@ function buildCard(index, item, apiClient, options) {
         imgUrl
     });
 
-    let footerCssClass;
     let progressHtml = getCardProgressHtml(item, tileAction.infoButton && !!tileAction.playButton);
 
     let innerCardFooter = '';
-
-    let footerOverlayed = false;
 
     let logoUrl;
 
@@ -474,9 +475,8 @@ function buildCard(index, item, apiClient, options) {
     if (overlayText) {
         logoUrl = null;
 
-        footerCssClass = progressHtml ? 'innerCardFooter fullInnerCardFooter' : 'innerCardFooter';
+        const footerCssClass = progressHtml ? 'innerCardFooter fullInnerCardFooter' : 'innerCardFooter';
         innerCardFooter += getCardFooterText(item, apiClient, options, footerCssClass, progressHtml, { forceName, overlayText, isOuterFooter: false }, { imgUrl, logoUrl });
-        footerOverlayed = true;
     } else if (progressHtml) {
         innerCardFooter += '<div class="innerCardFooter fullInnerCardFooter innerCardFooterClear">';
         innerCardFooter += progressHtml;
@@ -490,20 +490,7 @@ function buildCard(index, item, apiClient, options) {
         innerCardFooter += '<div class="mediaSourceIndicator">' + mediaSourceCount + '</div>';
     }
 
-    let outerCardFooter = '';
-    if (!overlayText && !footerOverlayed) {
-        footerCssClass = options.cardLayout ? 'cardFooter' : 'cardFooter cardFooter-transparent';
-
-        if (logoUrl) {
-            footerCssClass += ' cardFooter-withlogo';
-        }
-
-        if (!options.cardLayout) {
-            logoUrl = null;
-        }
-
-        outerCardFooter = getCardFooterText(item, apiClient, options, footerCssClass, progressHtml, { forceName, overlayText, isOuterFooter: true }, { imgUrl, logoUrl, href });
-    }
+    const outerCardFooter = getOuterCardFooter(item, apiClient, options, { progressHtml, forceName, imgUrl, logoUrl, href, infoLink });
 
     const cardBoxClass = resolveCardBoxCssClasses({
         hasOuterCardFooter: outerCardFooter.length > 0,
@@ -520,8 +507,6 @@ function buildCard(index, item, apiClient, options) {
     let cardImageContainerOpen = `<${imageTag} ${imageAction} data-action="${action}" class="${imageClasses}"${imageAttributes}${blurhashAttribute} aria-label="${escapeHtml(item.Name)}">`;
     const cardImageContainerClose = `</${imageTag}>`;
 
-    const cardScalableClass = tileAction.infoButton && tileAction.href ? 'cardScalable cardScalable-withInfo' : 'cardScalable';
-
     let cardPadderIcon = '';
 
     // TV Channel logos are transparent so skip the placeholder to avoid overlapping
@@ -533,7 +518,7 @@ function buildCard(index, item, apiClient, options) {
         });
     }
 
-    cardImageContainerOpen = `<div class="${cardBoxClass}"><div class="${cardScalableClass}"><div class="cardPadder cardPadder-${shape}">${cardPadderIcon}</div>${cardImageContainerOpen}`;
+    cardImageContainerOpen = `<div class="${cardBoxClass}"><div class="cardScalable"><div class="cardPadder cardPadder-${shape}">${cardPadderIcon}</div>${cardImageContainerOpen}`;
 
     if (options.disableIndicators !== true) {
         let indicatorsHtml = '';
@@ -612,7 +597,7 @@ function buildCard(index, item, apiClient, options) {
     const startDate = item.StartDate ? (' data-startdate="' + item.StartDate.toString() + '"') : '';
     const endDate = item.EndDate ? (' data-enddate="' + item.EndDate.toString() + '"') : '';
 
-    return `<div data-index="${index}"${timerAttributes} data-action="${action}" data-isfolder="${item.IsFolder || false}" data-serverid="${item.ServerId || options.serverId}" data-id="${item.Id || item.ItemId}" data-type="${item.Type}"${mediaTypeData}${collectionTypeData}${channelIdData}${pathData}${positionTicksData}${collectionIdData}${playlistIdData}${contextData}${parentIdData}${startDate}${endDate} data-prefix="${escapeHtml(prefix)}" class="${className} itemAction"${tabIndexAttribute}>`
+    return `<div data-index="${index}"${timerAttributes} data-action="${action}" data-isfolder="${item.IsFolder || false}" data-serverid="${item.ServerId || options.serverId}" data-id="${item.Id || item.ItemId}" data-type="${item.Type}"${mediaTypeData}${collectionTypeData}${channelIdData}${pathData}${positionTicksData}${collectionIdData}${playlistIdData}${contextData}${parentIdData}${startDate}${endDate} data-prefix="${escapeHtml(prefix)}" class="${className}${tileAction.infoButton ? ' card-playbackTile' : ''} itemAction"${tabIndexAttribute}>`
         + cardImageContainerOpen + innerCardFooter + cardImageContainerClose
         + overlayButtons + '</div>' + outerCardFooter + '</div></div>';
 }
@@ -639,22 +624,26 @@ function getCardOverlayButtons(item, tileAction, options) {
         html += `<button is="paper-icon-button-light" type="button" class="cardOverlayButton cardOverlayButton-hover cardOverlayFab-primary itemAction" data-action="${tileAction.playButton}" title="${getCardPlayTitle(tileAction.playButton)}"><span class="material-icons cardOverlayButtonIcon cardOverlayButtonIcon-hover play_arrow" aria-hidden="true"></span></button>`;
     }
 
-    if (tileAction.infoButton && tileAction.href) {
-        html += `<a class="cardOverlayButton cardOverlayButton-info itemAction" data-action="${ItemAction.Link}" href="${escapeHtml(tileAction.href)}" title="${globalize.translate('Details')}"><span class="material-icons cardOverlayButtonIcon info" aria-hidden="true"></span></a>`;
-    }
-
     if (!options.disableHoverMenu) {
-        html += getHoverMenuHtml(item, item.ServerId || options.serverId);
+        html += getHoverMenuHtml(item, item.ServerId || options.serverId, tileAction.href);
     }
 
     return html + '</div>';
 }
 
-function getHoverMenuHtml(item, serverId) {
+function getHoverMenuHtml(item, serverId, detailsHref) {
+    // Info and the round buttons are separate items: on a narrow picture Info takes the row above them
     let html = '<div class="cardOverlayButton-br flex">';
     const btnCssClass = 'cardOverlayButton cardOverlayButton-hover itemAction paper-icon-button-light';
     const desktopBtnCssClass = btnCssClass + ' cardOverlayButton-desktop';
     const userData = item.UserData || {};
+
+    if (detailsHref) {
+        // A pointer shortcut only: the picture or the words are the keyboard stop
+        html += `<a class="cardOverlayButton cardOverlayButton-hover cardOverlayButton-desktop cardOverlayButton-barInfo itemAction" data-action="${ItemAction.Link}" href="${escapeHtml(detailsHref)}" tabindex="-1">${getInfoLabelHtml()}</a>`;
+    }
+
+    html += '<div class="cardOverlayButton-actions flex">';
 
     if (item.Type === BaseItemKind.Movie || item.Type === BaseItemKind.Series) {
         html += `<button is="emby-watchlistbutton" type="button" data-action="${ItemAction.None}" class="${desktopBtnCssClass}" data-itemid="${item.Id || item.ItemId}" data-serverid="${serverId}" title="${globalize.translate('Watchlist')}"><span class="material-icons cardOverlayButtonIcon cardOverlayButtonIcon-hover bookmark" aria-hidden="true"></span></button>`;
@@ -673,7 +662,7 @@ function getHoverMenuHtml(item, serverId) {
     }
 
     html += `<button is="paper-icon-button-light" type="button" class="${btnCssClass}" data-action="${ItemAction.Menu}" title="${globalize.translate('ButtonMore')}"><span class="material-icons cardOverlayButtonIcon more_vert" aria-hidden="true"></span></button>`;
-    return html + '</div>';
+    return html + '</div></div>';
 }
 
 /**
@@ -826,7 +815,7 @@ function updateUserData(card, userData) {
         Type: type,
         UserData: userData,
         MediaType: card.getAttribute('data-mediatype')
-    }, primaryPlays && !!card.querySelector('.cardOverlayButton-info'));
+    }, primaryPlays && card.classList.contains('card-playbackTile'));
 
     const itemProgressBar = card.querySelector('.itemProgressBar');
     if (progressHtml) {

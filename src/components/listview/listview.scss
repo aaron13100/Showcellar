@@ -62,9 +62,33 @@
     outline-offset: -2px;
 }
 
-.listItemInfo {
+/* Where the picture plays, a row's words are the link to the item's page */
+a.listItemBody,
+a.listItem-bottomoverview {
     color: inherit;
     text-decoration: none;
+}
+
+a.listItem-bottomoverview {
+    display: block;
+    align-self: stretch;
+}
+
+a.listItemBody:focus-visible,
+a.listItem-bottomoverview:focus-visible {
+    outline: 2px solid currentcolor;
+    outline-offset: -2px;
+}
+
+.listItemBodyText .infoLabel {
+    margin-inline-start: 0.6em;
+    vertical-align: middle;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    a.listItemBody:hover .listItemBodyText:not(.listItem-overview) > bdi {
+        text-decoration: underline;
+    }
 }
 
 .listItemImage-withPlay,

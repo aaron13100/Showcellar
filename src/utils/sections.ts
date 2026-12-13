@@ -1,3 +1,4 @@
+// SlopTank modification notice: added or changed by SlopTank on 2026-12-13.
 import { BaseItemKind } from '@jellyfin/sdk/lib/generated-client/models/base-item-kind';
 import { ItemFields } from '@jellyfin/sdk/lib/generated-client/models/item-fields';
 import { ItemFilter } from '@jellyfin/sdk/lib/generated-client/models/item-filter';
@@ -9,6 +10,15 @@ import { ItemAction } from 'constants/itemAction';
 import * as userSettings from 'scripts/settings/userSettings';
 import { type Section, SectionType, SectionApiMethod } from 'types/sections';
 import { CardShape } from 'utils/card';
+
+// On these rows the picture plays; the words and the Info label open the item's page
+const continueWatchingCardOptions = {
+    surface: 'continueWatching',
+    overlayPlayButton: true,
+    preferThumb: true,
+    shape: CardShape.BackdropOverflow,
+    showYear: true
+} as const;
 
 export const getSuggestionSections = (): Section[] => {
     const parametersOptions = {
@@ -31,12 +41,7 @@ export const getSuggestionSections = (): Section[] => {
             parametersOptions: {
                 includeItemTypes: [BaseItemKind.Movie]
             },
-            cardOptions: {
-                overlayPlayButton: true,
-                preferThumb: true,
-                shape: CardShape.BackdropOverflow,
-                showYear: true
-            }
+            cardOptions: { ...continueWatchingCardOptions }
         },
         {
             name: 'HeaderLatestMovies',
@@ -61,12 +66,9 @@ export const getSuggestionSections = (): Section[] => {
                 includeItemTypes: [BaseItemKind.Episode]
             },
             cardOptions: {
-                overlayPlayButton: true,
-                shape: CardShape.BackdropOverflow,
-                preferThumb: true,
+                ...continueWatchingCardOptions,
                 inheritThumb:
-                    !userSettings.useEpisodeImagesInNextUpAndResume(undefined),
-                showYear: true
+                    !userSettings.useEpisodeImagesInNextUpAndResume(undefined)
             }
         },
         {
@@ -94,6 +96,7 @@ export const getSuggestionSections = (): Section[] => {
             itemTypes: 'nextup',
             type: SectionType.NextUp,
             cardOptions: {
+                surface: 'nextUp',
                 overlayPlayButton: true,
                 shape: CardShape.BackdropOverflow,
                 preferThumb: true,
