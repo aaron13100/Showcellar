@@ -7,7 +7,7 @@
  * playbackManager and Remote Control player, fed by the same "Sessions"
  * message the server pushes. The one stand-in is the server's API client.
  */
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 import { getCommands } from 'components/itemContextMenu';
@@ -38,6 +38,9 @@ const apiClient = {
     getCurrentUserId: () => 'user-1',
     getCurrentUser: () => Promise.resolve({ Id: 'user-1', Configuration: {}, Policy: {} }),
     getItems: () => Promise.resolve({ Items: tracks, TotalRecordCount: tracks.length }),
+    getItem: (_userId, itemId) => Promise.resolve(tracks.find(track => track.Id === itemId)),
+    getUrl: path => `http://remote-session.test/${path}`,
+    getScaledImageUrl: itemId => `http://remote-session.test/image/${itemId}`,
     sendMessage: () => undefined,
     isMessageChannelOpen: () => true,
     sendCommand(sessionId, command) {
@@ -63,6 +66,15 @@ function serverSends(playState) {
 
 const remotePlayer = () => pluginManager.plugins.find(plugin => plugin.id === 'remoteplayer');
 
+/** Picks the playing session as the target, as from the cast menu. */
+function controlSession(supportedCommands) {
+    const player = remotePlayer();
+    player.lastPlayerData = undefined;
+    playbackManager.setActivePlayer(player, {
+        id: SESSION_ID, name: 'Living room', playerName: player.name, isLocalPlayer: false, supportedCommands
+    });
+}
+
 beforeAll(async () => {
     globalize.register({ name: 'core', strings: [] });
     globalize.defaultModule('core');
@@ -74,11 +86,7 @@ beforeAll(async () => {
 describe('controlling another session', () => {
     beforeEach(() => {
         sentCommands.length = 0;
-        const player = remotePlayer();
-        player.lastPlayerData = undefined;
-        playbackManager.setActivePlayer(player, {
-            id: SESSION_ID, name: 'Living room', playerName: player.name, isLocalPlayer: false, supportedCommands: []
-        });
+        controlSession([]);
         serverSends({ RepeatMode: 'RepeatAll', PlaybackOrder: 'Shuffle' });
     });
 
@@ -130,6 +138,48 @@ describe('controlling another session', () => {
 
         expect(ids).toContain('stopPlayback');
         expect(ids).not.toContain('clearQueue');
+    });
+});
+
+describe('the shuffle button of a controlled player', () => {
+    let queuePage;
+
+    beforeAll(async () => {
+        const { appRouter } = await import('components/router/appRouter');
+        appRouter.history = { location: { pathname: '/queue' }, listen: () => () => undefined };
+        await import('components/nowPlayingBar/nowPlayingBar');
+        const { default: RemoteControl } = await import('components/remotecontrol/remotecontrol');
+        const { default: template } = await import('controllers/playback/queue/index.html');
+        document.body.insertAdjacentHTML('beforeend', '<div class="backdropContainer"></div><div class="backgroundContainer"></div>' + template);
+        queuePage = document.querySelector('#nowPlayingPage');
+        window.CustomElements.upgradeSubtree(queuePage);
+        const remoteControl = new RemoteControl();
+        remoteControl.init(queuePage, queuePage.querySelector('.remoteControlContent'));
+        remoteControl.onShow();
+    });
+
+    afterAll(async () => {
+        // The page's item list loads this on attach; finish it before the test DOM goes away.
+        await import('components/multiSelect/multiSelect');
+        document.body.innerHTML = '';
+        await new Promise(resolve => setTimeout(resolve));
+    });
+
+    // A Chromecast session offers repeat but not SetShuffleQueue: its receiver keeps no playback order.
+    it.each([
+        ['is offered where the player can set the order', ['SetRepeatMode', 'SetShuffleQueue'], false],
+        ['is hidden where the player cannot set the order', ['SetRepeatMode'], true]
+    ])('%s', (_title, supportedCommands, hidden) => {
+        playbackManager.setDefaultPlayerActive();
+        controlSession(supportedCommands);
+        serverSends({ RepeatMode: 'RepeatNone' });
+
+        const buttons = [
+            ...document.querySelectorAll('.nowPlayingBar .btnShuffleQueue'),
+            ...queuePage.querySelectorAll('.btnShuffleQueue')
+        ];
+        expect(buttons.length).toBeGreaterThan(1);
+        expect(buttons.map(button => button.classList.contains('hide'))).toEqual(buttons.map(() => hidden));
     });
 });
 

@@ -1,3 +1,4 @@
+// SlopTank modification notice: added or changed by SlopTank on 2026-12-13.
 import { getImageUrl } from 'apps/stable/features/playback/utils/image';
 import { getItemTextLines } from 'apps/stable/features/playback/utils/itemText';
 import { appRouter, isLyricsPage } from 'components/router/appRouter';
@@ -351,6 +352,10 @@ function updatePlayerStateInternal(event, state, player) {
     } else {
         toggleRepeatButton.classList.remove('hide');
     }
+
+    // A player that cannot set the playback order (Chromecast) reports none to show and none to toggle.
+    const hideShuffleButton = layoutManager.mobile || supportedCommands.indexOf('SetShuffleQueue') === -1;
+    nowPlayingBarElement.querySelector('.btnShuffleQueue').classList.toggle('hide', hideShuffleButton);
 
     const hideAirPlayButton = supportedCommands.indexOf('AirPlay') === -1;
     toggleAirPlayButton.classList.toggle('hide', hideAirPlayButton);
