@@ -28,8 +28,7 @@ let currentServerId;
 let currentResolve;
 
 function deleteTimer(apiClient, timerId) {
-    return loadDynamicModule(() => import('./recordinghelper'),
-               './recordinghelper').then(({ default: recordingHelper }) => {
+    return loadDynamicModule(() => import('./recordinghelper'), './recordinghelper').then(({ default: recordingHelper }) => {
         return recordingHelper.cancelTimerWithConfirmation(timerId, apiClient.serverId());
     });
 }

@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-09-24, 2026-10-13, 2026-10-16, 2026-11-01, 2026-11-03, 2026-11-15, 2026-12-04, 2026-12-13.
+// SlopTank modification notice: added or changed by SlopTank on 2026-09-24, 2026-10-13, 2026-10-16, 2026-11-01, 2026-11-03, 2026-11-15, 2026-12-04, 2026-12-11, 2026-12-13.
 /**
  * Owns a play request end to end: resolve the items to play, prepend intros,
  * run pre-play interceptors, settle the streaming bitrate, then hand the
@@ -402,7 +402,8 @@ export function createPlaybackSession(context) {
             loading.show();
         }
 
-        let items, start;
+        let items;
+        let start;
         try {
             ({ items, start } = await prepareItems(options, startupTraceId));
         } catch (error) {

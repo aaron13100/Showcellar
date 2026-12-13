@@ -57,7 +57,7 @@ export async function startRefusingServer() {
     // Under jsdom the ApiClient's AbortSignal is jsdom's own, which Node's fetch
     // rejects before sending. The signal only serves timeouts, so it is left off.
     const nodeFetch = globalThis.fetch;
-    globalThis.fetch = (input, { signal, ...init } = {}) => nodeFetch(input, init);
+    globalThis.fetch = (input, init = {}) => nodeFetch(input, { ...init, signal: undefined });
 
     return {
         answerWith: (path, body) => answers.push([path, body]),

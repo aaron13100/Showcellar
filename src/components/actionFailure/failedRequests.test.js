@@ -4,8 +4,10 @@
 import { createMemoryHistory } from 'history';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-// First, as in the app's entry point: Dashboard needs it already loaded.
-import 'lib/jellyfin-apiclient';
+// Before every screen, as the app build does it.
+import 'components/actionFailure/appGlobals';
+// Next, as in the app's entry point: Dashboard needs it already loaded.
+import { ServerConnections } from 'lib/jellyfin-apiclient';
 import Networking from 'apps/dashboard/controllers/networking';
 import networkingHtml from 'apps/dashboard/controllers/networking.html';
 import guideProviderHtml from 'apps/dashboard/controllers/livetvguideprovider.html';
@@ -20,6 +22,7 @@ import { appRouter } from 'components/router/appRouter';
 import shortcuts from 'components/shortcuts';
 import globalize from 'lib/globalize';
 import dom from 'utils/dom';
+import { loadDynamicModule } from 'utils/dynamicImport';
 import ChannelMapper from 'components/channelMapper/channelMapper';
 import CollectionEditor from 'components/collectionEditor/collectionEditor';
 import DirectoryBrowser from 'components/directorybrowser/directorybrowser';
@@ -58,7 +61,6 @@ import itemDetailsHtml from 'controllers/itemDetails/index.html';
 import SelectServer from 'controllers/session/selectServer';
 import selectServerHtml from 'controllers/session/selectServer/index.html';
 import { pluginManager } from 'components/pluginManager';
-import { ServerConnections } from 'lib/jellyfin-apiclient';
 import { BookPlayer } from 'plugins/bookPlayer/plugin';
 import { setCurrentItemId } from 'scripts/editorsidebar';
 import { UserSettings } from 'scripts/settings/userSettings';
@@ -66,9 +68,7 @@ import { UserSettings } from 'scripts/settings/userSettings';
 import 'apps/dashboard/controllers/livetvguideprovider';
 
 // The app shell from index.html: scripts/libraryMenu reads it when imported.
-await vi.hoisted(async () => {
-    // The app build provides jQuery globally to the older editor screens.
-    window.$ = window.jQuery = (await import('jquery')).default;
+vi.hoisted(() => {
     document.head.innerHTML = '<meta id="themeColor" name="theme-color">';
     document.body.innerHTML = '<div class="mainDrawerHandle"></div><div class="skinHeader"></div><div class="mainDrawer hide"><div class="scrollContainer mainDrawer-scrollContainer"></div></div>';
 });
@@ -164,80 +164,80 @@ const confirmIt = () => answer('.dialog [data-id="ok"]');
 const choose = id => answer('.actionSheet [data-id="' + id + '"]');
 
 /** Screens that could not load: the reason is on the screen, with Retry. */
-const LOADS = {
-    'setup wizard: metadata language': async () => fire((await page(wizardSettingsHtml, WizardSettings)).view, 'viewshow'),
-    'setup wizard: first user': async () => fire((await page(wizardUserHtml, WizardUser)).view, 'viewshow'),
-    'dashboard: networking': async () => fire((await page(networkingHtml, Networking)).view, 'viewshow'),
-    'item details': async () => fire((await page(itemDetailsHtml, ItemDetails, { id: 'item-1', serverId: SERVER_ID })).view, 'viewshow'),
-    'add to collection': async () => {
+const LOADS = [
+    ['setup wizard: metadata language', async () => fire((await page(wizardSettingsHtml, WizardSettings)).view, 'viewshow')],
+    ['setup wizard: first user', async () => fire((await page(wizardUserHtml, WizardUser)).view, 'viewshow')],
+    ['dashboard: networking', async () => fire((await page(networkingHtml, Networking)).view, 'viewshow')],
+    ['item details', async () => fire((await page(itemDetailsHtml, ItemDetails, { id: 'item-1', serverId: SERVER_ID })).view, 'viewshow')],
+    ['add to collection', async () => {
         new CollectionEditor().show({ items: ['item-1'], serverId: SERVER_ID }).catch(ignore);
-    },
-    'channel mapping': async () => {
+    }],
+    ['channel mapping', async () => {
         new ChannelMapper({ serverId: SERVER_ID, providerId: 'guide' }).show();
-    },
-    'tuner discovery': async () => {
+    }],
+    ['tuner discovery', async () => {
         new TunerPicker().show().catch(ignore);
-    },
-    'image search': async () => {
+    }],
+    ['image search', async () => {
         imageDownloader.show('item-1', SERVER_ID, 'Movie').catch(ignore);
-    },
-    'image editor after it opened': async () => {
+    }],
+    ['image editor after it opened', async () => {
         answerWith(/\/Items\/item-1$/, ITEM);
         imageEditor.show({ itemId: 'item-1', serverId: SERVER_ID }).catch(ignore);
-    },
-    'metadata editor': async () => {
+    }],
+    ['metadata editor', async () => {
         metadataEditor.show('item-1', SERVER_ID);
-    },
-    'record dialog': async () => {
+    }],
+    ['record dialog', async () => {
         recordingCreator.show('program-1', SERVER_ID).catch(ignore);
-    },
-    'recording editor': async () => {
+    }],
+    ['recording editor', async () => {
         recordingEditor.show('timer-1', SERVER_ID);
-    },
-    'series recording editor': async () => {
+    }],
+    ['series recording editor', async () => {
         seriesRecordingEditor.show('series-timer-1', SERVER_ID).catch(ignore);
-    },
-    'Schedules Direct guide setup': async () => {
+    }],
+    ['Schedules Direct guide setup', async () => {
         await new SchedulesDirect(await mount(schedulesDirectHtml), 'guide', {}).init();
-    },
-    'XMLTV guide setup': async () => {
+    }],
+    ['XMLTV guide setup', async () => {
         await new XmlTv(await mount(xmlTvHtml), 'guide', {}).init();
-    },
-    'display settings': SETTINGS.display,
-    'home screen settings': SETTINGS['home screen'],
-    'playback settings': SETTINGS.playback,
-    'subtitle settings': SETTINGS.subtitle
-};
+    }],
+    ['display settings', SETTINGS.display],
+    ['home screen settings', SETTINGS['home screen']],
+    ['playback settings', SETTINGS.playback],
+    ['subtitle settings', SETTINGS.subtitle]
+];
 
 /** Dialogs that could not open, and saves and actions that failed: a message says why. */
-const ACTIONS = {
-    'setup wizard: remote access save': async () => {
+const ACTIONS = [
+    ['setup wizard: remote access save', async () => {
         const { view } = await page(wizardRemoteHtml, WizardRemote);
         fire(view.querySelector('form'), 'submit');
-    },
-    'setup wizard: metadata language save': async () => {
+    }],
+    ['setup wizard: metadata language save', async () => {
         const { view } = await page(wizardSettingsHtml, WizardSettings);
         answerWith(/\/Startup\/Configuration$/, {});
         fire(view.querySelector('form'), 'submit');
-    },
-    'setup wizard: user save': async () => {
+    }],
+    ['setup wizard: user save', async () => {
         const { view } = await page(wizardUserHtml, WizardUser);
         fire(view.querySelector('form'), 'submit');
-    },
-    'dashboard: networking save': async () => {
+    }],
+    ['dashboard: networking save', async () => {
         const { view } = await page(networkingHtml, Networking);
         view.querySelector('#txtPublicHttpPort').value = '80';
         view.querySelector('#txtPortNumber').value = '8096';
         view.querySelector('#chkEnableIP4').checked = true;
         fire(view.querySelector('form'), 'submit');
-    },
-    'cast device list': async () => showPlayerMenu(await mount()),
-    'split versions': async () => {
+    }],
+    ['cast device list', async () => showPlayerMenu(await mount())],
+    ['split versions', async () => {
         const { view } = await page(itemDetailsHtml, ItemDetails, { id: 'item-1', serverId: SERVER_ID });
         view.querySelector('.btnSplitVersions').click();
         await confirmIt();
-    },
-    'merge versions': async () => {
+    }],
+    ['merge versions', async () => {
         answerWith(/\/Users\/user-1$/, USER);
         answerWith(/\/Items\/(one|two)$/, ITEM);
         const card = id => '<div class="card" data-id="' + id + '" data-serverid="' + SERVER_ID + '" data-type="Movie" data-mediatype="Video"><div class="cardBox"></div></div>';
@@ -246,121 +246,122 @@ const ACTIONS = {
         await press('.card[data-id="two"] .chkItemSelect');
         await press('.btnSelectionPanelOptions');
         await choose('groupvideos');
-    },
-    'directory browser': async () => {
+    }],
+    ['directory browser', async () => {
         new DirectoryBrowser().show({ path: '/media' });
-    },
-    'create collection': async () => {
+    }],
+    ['create collection', async () => {
         answerWith(/\/Items$/, { Items: [] });
         new CollectionEditor().show({ items: ['item-1'], serverId: SERVER_ID }).catch(ignore);
         (await find('#txtNewCollectionName')).value = 'Mine';
         fire(document.querySelector('.newCollectionForm'), 'submit');
-    },
-    'map a channel': async () => {
+    }],
+    ['map a channel', async () => {
         answerWith(/\/LiveTv\/ChannelMappingOptions$/, { ProviderName: 'Guide', ProviderChannels: [{ Id: 'a', Name: 'A' }], TunerChannels: [{ Id: 't', Name: 'T', ProviderChannelId: 'a' }] });
         new ChannelMapper({ serverId: SERVER_ID, providerId: 'guide' }).show();
         await press('.btnMap');
         await choose('a');
-    },
-    'download an image': async () => {
+    }],
+    ['download an image', async () => {
         answerWith(/\/RemoteImages$/, { Images: [{ Url: 'https://images.test.invalid/a.jpg', ProviderName: 'P', Type: 'Primary' }], Providers: ['P'], TotalRecordCount: 1 });
         imageDownloader.show('item-1', SERVER_ID, 'Movie').catch(ignore);
         (await find('.btnDownloadRemoteImage, .btnImageCard')).click();
-    },
-    'upload an image': async () => {
+    }],
+    ['upload an image', async () => {
         imageUploader.show({ itemId: 'item-1', serverId: SERVER_ID });
         await chooseFile('#uploadImage', new File(['x'], 'a.png', { type: 'image/png' }));
         fire(document.querySelector('.dialog form'), 'submit');
-    },
-    'image editor': async () => {
+    }],
+    ['image editor', async () => {
         imageEditor.show({ itemId: 'item-1', serverId: SERVER_ID }).catch(ignore);
-    },
-    'media info': async () => {
+    }],
+    ['media info', async () => {
         await itemMediaInfo.show('item-1', SERVER_ID).catch(ignore);
-    },
-    'identify': async () => {
+    }],
+    ['identify', async () => {
         itemIdentifier.show('item-1', SERVER_ID).catch(ignore);
-    },
-    'identify search': async () => {
+    }],
+    ['identify search', async () => {
         answerWith(/\/Items\/item-1$/, ITEM);
         answerWith(/\/ExternalIdInfos$/, []);
         itemIdentifier.show('item-1', SERVER_ID).catch(ignore);
         (await find('#txtLookupName')).value = 'A title';
         await turn();
         fire(document.querySelector('.popupIdentifyForm'), 'submit');
-    },
-    'lyrics editor': async () => {
+    }],
+    ['lyrics editor', async () => {
         lyricsEditor.show('item-1', SERVER_ID).catch(ignore);
-    },
-    'lyrics search': async () => {
+    }],
+    ['lyrics search', async () => {
         answerWith(/\/Items\/item-1$/, ITEM);
         answerWith(/\/Localization\/cultures$/i, []);
         lyricsEditor.show('item-1', SERVER_ID).catch(ignore);
         const form = await find('.lyricsSearchForm');
         await turn();
         fire(form, 'submit');
-    },
-    'upload lyrics': async () => {
+    }],
+    ['upload lyrics', async () => {
         lyricsUploader.show({ itemId: 'item-1', serverId: SERVER_ID });
         await chooseFile('#uploadLyrics', new File(['x'], 'a.lrc'));
         fire(document.querySelector('.uploadLyricsForm'), 'submit');
-    },
-    'subtitle editor': async () => {
+    }],
+    ['subtitle editor', async () => {
         subtitleEditor.show('item-1', SERVER_ID).catch(ignore);
-    },
-    'subtitle search': async () => {
+    }],
+    ['subtitle search', async () => {
         answerWith(/\/Items\/item-1$/, ITEM);
         answerWith(/\/Localization\/cultures$/i, [{ DisplayName: 'English', ThreeLetterISOLanguageName: 'eng', TwoLetterISOLanguageName: 'en' }]);
         subtitleEditor.show('item-1', SERVER_ID).catch(ignore);
         const form = await find('.subtitleSearchForm');
         await turn();
         fire(form, 'submit');
-    },
-    'upload a subtitle': async () => {
+    }],
+    ['upload a subtitle', async () => {
         answerWith(/\/Localization\/cultures$/i, []);
         subtitleUploader.show({ itemId: 'item-1', serverId: SERVER_ID });
         await chooseFile('#uploadSubtitle', new File(['x'], 'a.srt'));
         fire(document.querySelector('.uploadSubtitleForm'), 'submit');
-    },
-    'schedule a recording': recordingButton({ program: {}, button: '.singleRecordingButton' }),
-    'cancel a recording': recordingButton({ program: { TimerId: 'timer-1', Status: 'New' }, button: '.singleRecordingButton', active: true }),
-    'record a series': recordingButton({ program: { IsSeries: true }, button: '.seriesRecordingButton' }),
-    'cancel a series recording': recordingButton({ program: { IsSeries: true, SeriesTimerId: 'series-timer-1' }, button: '.seriesRecordingButton', active: true }),
-    'stop a recording from a menu': async () => {
+    }],
+    ['schedule a recording', recordingButton({ program: {}, button: '.singleRecordingButton' })],
+    ['cancel a recording', recordingButton({ program: { TimerId: 'timer-1', Status: 'New' }, button: '.singleRecordingButton', active: true })],
+    ['record a series', recordingButton({ program: { IsSeries: true }, button: '.seriesRecordingButton' })],
+    ['cancel a series recording', recordingButton({ program: { IsSeries: true, SeriesTimerId: 'series-timer-1' }, button: '.seriesRecordingButton', active: true })],
+    ['stop a recording from a menu', async () => {
         recordingHelper.cancelTimerWithConfirmation('timer-1', SERVER_ID).catch(ignore);
         await confirmIt();
-    },
-    'stop a series from a menu': async () => {
+    }],
+    ['stop a series from a menu', async () => {
         recordingHelper.cancelSeriesTimerWithConfirmation('series-timer-1', SERVER_ID).catch(ignore);
         await confirmIt();
-    },
-    'record from a card': async () => {
+    }],
+    ['record from a card', async () => {
         await recordingHelper.toggleRecording(SERVER_ID, 'program-1').catch(ignore);
-    },
-    'a one-off programme cannot become a series, so its timer is cancelled': async () => {
+    }],
+    ['a one-off programme cannot become a series, so its timer is cancelled', async () => {
         answerWith(/\/Items\/program-1$/, { IsSeries: false });
         await recordingHelper.changeRecordingToSeries(apiClient, 'timer-1', 'program-1').catch(ignore);
-    },
-    'cancel prompt: cancel this recording': cancelPrompt('canceltimer'),
-    'cancel prompt: cancel the series': cancelPrompt('cancelseriestimer'),
-    'delete a subtitle': async () => {
+    }],
+    ['cancel prompt: cancel this recording', cancelPrompt('canceltimer')],
+    ['cancel prompt: cancel the series', cancelPrompt('cancelseriestimer')],
+    ['delete a subtitle', async () => {
         const subtitle = { Type: 'Subtitle', Index: 2, Path: '/media/a.srt', IsExternal: true, Codec: 'srt', DisplayTitle: 'English' };
         answerWith(/\/Items\/item-1$/, { ...ITEM, MediaStreams: [subtitle], MediaSources: [{ Id: 'item-1', MediaStreams: [subtitle] }] });
         answerWith(/\/Localization\/cultures$/i, []);
         subtitleEditor.show('item-1', SERVER_ID).catch(ignore);
         await press('.subtitleEditorDialog button.btnDelete');
         await confirmIt();
-    },
-    'Schedules Direct lineup save': guideSave(SchedulesDirect, schedulesDirectHtml, '.formListings'),
-    'XMLTV guide save': guideSave(XmlTv, xmlTvHtml, '.xmltvForm'),
-    'watch-together menu': async () => {
-        (await import('plugins/syncPlay/ui/groupSelectionMenu')).default.show(await mount());
-    },
-    'save display settings': saveSettings('display'),
-    'save home screen settings': saveSettings('home screen'),
-    'save playback settings': saveSettings('playback'),
-    'save subtitle settings': saveSettings('subtitle')
-};
+    }],
+    ['Schedules Direct lineup save', guideSave(SchedulesDirect, schedulesDirectHtml, '.formListings')],
+    ['XMLTV guide save', guideSave(XmlTv, xmlTvHtml, '.xmltvForm')],
+    ['watch-together menu', async () => {
+        const { default: groupSelectionMenu } = await loadDynamicModule(() => import('plugins/syncPlay/ui/groupSelectionMenu'), 'groupSelectionMenu');
+        groupSelectionMenu.show(await mount());
+    }],
+    ['save display settings', saveSettings('display')],
+    ['save home screen settings', saveSettings('home screen')],
+    ['save playback settings', saveSettings('playback')],
+    ['save subtitle settings', saveSettings('subtitle')]
+];
 
 function cancelPrompt(choice) {
     return async () => {
@@ -407,7 +408,7 @@ beforeAll(async () => {
     globalize.register({ name: 'core', strings: [] });
     globalize.defaultModule('core');
     server = await startRefusingServer();
-    await pluginManager.loadPlugin(import('plugins/sessionPlayer/plugin'));
+    await pluginManager.loadPlugin(loadDynamicModule(() => import('plugins/sessionPlayer/plugin'), 'plugins/sessionPlayer/plugin'));
 });
 
 afterAll(() => server.close());
@@ -418,13 +419,15 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-    document.querySelectorAll('#stage, .dialogContainer, .dialogBackdrop, .selectionCommandsPanel').forEach(el => el.remove());
+    document.querySelectorAll('#stage, .dialogContainer, .dialogBackdrop, .selectionCommandsPanel').forEach(el => {
+        el.remove();
+    });
     loading.hide();
 });
 
 describe('a screen whose request fails', () => {
-    it.each(Object.keys(LOADS))('%s releases the spinner and says why', async name => {
-        await LOADS[name]();
+    it.each(LOADS)('%s releases the spinner and says why', async (_name, load) => {
+        await load();
 
         await wait(() => {
             expect(banners()).toContain(REASON);
@@ -485,8 +488,8 @@ describe('a lazily opened screen whose request fails', () => {
 });
 
 describe('an action whose request fails', () => {
-    it.each(Object.keys(ACTIONS))('%s releases the spinner and says why', async name => {
-        await ACTIONS[name]();
+    it.each(ACTIONS)('%s releases the spinner and says why', async (_name, act) => {
+        await act();
 
         await wait(() => {
             expect(messages()).toContain(REASON);

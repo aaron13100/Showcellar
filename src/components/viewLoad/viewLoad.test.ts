@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-12-11.
+// SlopTank modification notice: added or changed by SlopTank on 2026-12-11, 2026-12-13.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import loading from 'components/loading/loading';
@@ -25,10 +25,10 @@ afterEach(() => {
 
 describe('loadView with a form the load fills in', () => {
     it('hides the form when the load fails and brings it back once a retry succeeds', async () => {
-        const view = document.createElement('div');
-        view.innerHTML = '<form></form>';
-        const form = view.querySelector('form') as HTMLFormElement;
-        const run = (request: Promise<unknown>) => loadView({ view, form, request, retry: () => undefined });
+        const page = document.createElement('div');
+        page.innerHTML = '<form></form>';
+        const form = page.querySelector('form') as HTMLFormElement;
+        const run = (request: Promise<unknown>) => loadView({ view: page, form, request, retry: () => undefined });
 
         await run(Promise.reject(new Error('offline')));
         expect(form.hidden).toBe(true);

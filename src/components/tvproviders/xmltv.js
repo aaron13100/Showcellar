@@ -1,9 +1,8 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09, 2026-12-11.
+// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09, 2026-12-11, 2026-12-13.
 import 'jquery';
 import loading from '../loading/loading';
 import { showActionError } from '../actionFailure/actionFailure';
 import { loadView } from '../viewLoad/viewLoad';
-import globalize from '../../lib/globalize';
 import '../../elements/emby-checkbox/emby-checkbox';
 import '../../elements/emby-input/emby-input';
 import '../listview/listview.scss';

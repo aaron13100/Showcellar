@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-12-11.
+// SlopTank modification notice: added or changed by SlopTank on 2026-12-11, 2026-12-13.
 import React, { ChangeEvent, useCallback, useEffect, useState } from 'react';
 import { getConfigurationApi } from '@jellyfin/sdk/lib/utils/api/configuration-api';
 import Loading from 'components/loading/LoadingComponent';
@@ -75,9 +75,14 @@ export const Component = () => {
         });
     }, [configuration]);
 
+    const retryLoad = useCallback(
+        () => Promise.all([ refetchLogs(), refetchConfiguration() ]),
+        [refetchLogs, refetchConfiguration]
+    );
+
     const loadError = (!logs && logsError) || (!defaultConfiguration && configurationError);
     if (loadError) {
-        return <ViewLoadFailure error={loadError} retry={() => Promise.all([ refetchLogs(), refetchConfiguration() ])} />;
+        return <ViewLoadFailure error={loadError} retry={retryLoad} />;
     }
 
     if (isLogEntriesPending || isConfigurationPending || loading || !logs) {

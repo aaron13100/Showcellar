@@ -64,7 +64,9 @@ beforeEach(() => {
 
 afterEach(() => {
     cleanup();
-    document.querySelectorAll('.dialogContainer, .dialogBackdrop').forEach(el => el.remove());
+    document.querySelectorAll('.dialogContainer, .dialogBackdrop').forEach(el => {
+        el.remove();
+    });
     loading.hide();
 });
 

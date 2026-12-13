@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-12-11.
+// SlopTank modification notice: added or changed by SlopTank on 2026-12-11, 2026-12-13.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import loading from 'components/loading/loading';
@@ -11,7 +11,9 @@ const message = () => document.querySelector('.dialog .formDialogContent .text')
 const title = () => document.querySelector<HTMLElement>('.dialog .formDialogHeaderTitle')?.innerText ?? '';
 
 afterEach(() => {
-    document.querySelectorAll('.dialogContainer, .dialogBackdrop').forEach(el => el.remove());
+    document.querySelectorAll('.dialogContainer, .dialogBackdrop').forEach(el => {
+        el.remove();
+    });
     loading.hide();
 });
 
