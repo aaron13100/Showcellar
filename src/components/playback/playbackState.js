@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-09-24, 2026-11-15, 2026-12-04.
+// SlopTank modification notice: added or changed by SlopTank on 2026-09-24, 2026-11-15, 2026-12-04, 2026-12-13.
 /**
  * Owns per-player playback state reads: the currently playing item, media
  * source, play method and session id for a player, whether a player (or the

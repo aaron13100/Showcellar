@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-12-04.
+// SlopTank modification notice: added or changed by SlopTank on 2026-12-04, 2026-12-13.
 import { playbackManager } from '../../components/playback/playbackmanager';
 import { shuffleModeFromPlaybackOrder } from '../../components/playback/playbackState';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
