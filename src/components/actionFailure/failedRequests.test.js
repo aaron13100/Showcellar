@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-12-11, 2026-12-13.
+// SlopTank modification notice: added or changed by SlopTank on 2026-12-11, 2026-12-13, 2026-12-14.
 // Regression (t_261211_083602_029): outside the library views, a failed request
 // left the full-page spinner up forever and told the viewer nothing.
 import { createMemoryHistory } from 'history';
@@ -360,7 +360,17 @@ const ACTIONS = [
     ['save display settings', saveSettings('display')],
     ['save home screen settings', saveSettings('home screen')],
     ['save playback settings', saveSettings('playback')],
-    ['save subtitle settings', saveSettings('subtitle')]
+    ['save subtitle settings', saveSettings('subtitle')],
+    ['save display settings, the user cannot be read', saveWithoutUser('display')],
+    ['save home screen settings, the user cannot be read', saveWithoutUser('home screen')],
+    ['save playback settings, the user cannot be read', saveWithoutUser('playback')],
+    ['save subtitle settings, the user cannot be read', saveWithoutUser('subtitle')],
+    ['folder picker: refresh', folderPickerReread(content => content.querySelector('.btnRefreshDirectories').click())],
+    ['folder picker: typed path', folderPickerReread(content => {
+        const input = content.querySelector('#txtDirectoryPickerPath');
+        input.value = '/elsewhere';
+        fire(input, 'change');
+    })]
 ];
 
 function cancelPrompt(choice) {
@@ -399,6 +409,41 @@ function saveSettings(name) {
         answerWith(/\/Users\/user-1$/, USER);
         answerWith(/\/DisplayPreferences\//, { CustomPrefs: {} });
         instance.submit();
+    };
+}
+
+/** A settings page that loaded, then cannot read the user it is about to save. */
+function saveWithoutUser(name) {
+    return async () => {
+        answerWith(/\/Users\/user-1$/, USER);
+        answerWith(/\/DisplayPreferences\//, { CustomPrefs: {} });
+        answerWith(/\/System\/Info$/, { CastReceiverApplications: [] });
+        answerWith(/\/System\/Endpoint$/, { IsInNetwork: true });
+        answerWith(/\/Localization\/cultures$/i, []);
+        answerWith(/\/(UserViews|Views)$/, { Items: [] });
+        answerWith(/\/GroupingOptions$/, []);
+        const instance = await SETTINGS[name]();
+        await wait(() => expect(spinnerActive()).toBe(false));
+        // The page really loaded, so what fails next is the save.
+        expect(banners()).toBe('');
+        server.refuseWith(/\/Users\/user-1$/, 503);
+        instance.submit();
+    };
+}
+
+/** A folder picker that listed its folder, then cannot list one again. */
+function folderPickerReread(reread) {
+    return async () => {
+        answerWith(/\/Environment\/DirectoryContents$/, []);
+        answerWith(/\/Environment\/ParentPath$/, '/');
+        new DirectoryBrowser().show({ path: '/media' });
+        const input = await find('#txtDirectoryPickerPath');
+        await wait(() => {
+            expect(input.value).toBe('/media');
+            expect(spinnerActive()).toBe(false);
+        });
+        server.refuseWith(/\/Environment\/DirectoryContents$/, 503);
+        reread(input.closest('.dialog'));
     };
 }
 
@@ -491,10 +536,20 @@ describe('an action whose request fails', () => {
     it.each(ACTIONS)('%s releases the spinner and says why', async (_name, act) => {
         await act();
 
-        await wait(() => {
-            expect(messages()).toContain(REASON);
-            expect(spinnerActive()).toBe(false);
-        });
+        await wait(() => expect({ said: messages(), spinner: spinnerActive() })
+            .toEqual({ said: expect.stringContaining(REASON), spinner: false }));
+    });
+});
+
+describe('a save that loses the connection', () => {
+    it('setup wizard: the user save releases the spinner and says it failed', async () => {
+        server.hangUpOn(/\/Startup\/User$/);
+        const { view } = await page(wizardUserHtml, WizardUser);
+
+        fire(view.querySelector('form'), 'submit');
+
+        await wait(() => expect({ said: messages(), spinner: spinnerActive() })
+            .toEqual({ said: expect.stringContaining('MessageActionFailed'), spinner: false }));
     });
 });
 

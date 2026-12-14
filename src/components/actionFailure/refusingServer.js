@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-12-11, 2026-12-13.
+// SlopTank modification notice: added or changed by SlopTank on 2026-12-11, 2026-12-13, 2026-12-14.
 
 /**
  * Test support: the one stand-in the failed-request tests need is the server,
@@ -21,11 +21,13 @@ export const REASON = '(Library is locked)';
  * @returns The running server: `connect()` forgets the listed answers and
  * signs a new ApiClient in to it, `answerWith(path, body)` lists an answer for
  * a GET, `refuseWith(path, status)` refuses any method with another status,
+ * `hangUpOn(path)` drops the connection without answering (a network error),
  * and `close()` stops it.
  */
 export async function startRefusingServer() {
     let answers = [];
     let refusals = [];
+    let hangUps = [];
 
     const server = createServer((request, response) => {
         response.setHeader('Access-Control-Allow-Origin', request.headers.origin || '*');
@@ -40,6 +42,11 @@ export async function startRefusingServer() {
         }
 
         const { pathname } = new URL(request.url, 'http://localhost');
+        if (hangUps.some(path => path.test(pathname))) {
+            request.socket.destroy();
+            return;
+        }
+
         const answer = request.method === 'GET' && answers.find(([path]) => path.test(pathname));
         const refusal = refusals.find(([path]) => path.test(pathname));
         if (refusal) {
@@ -62,9 +69,11 @@ export async function startRefusingServer() {
     return {
         answerWith: (path, body) => answers.push([path, body]),
         refuseWith: (path, status) => refusals.push([path, status]),
+        hangUpOn: path => hangUps.push(path),
         connect() {
             answers = [];
             refusals = [];
+            hangUps = [];
             // A new client each time, so nothing it remembered carries over.
             const apiClient = new ApiClient(url, 'Test', '1', 'Test', 'test-device');
             apiClient.serverInfo({ Id: SERVER_ID, Name: 'Test server' });
