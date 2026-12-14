@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-08-03, 2026-09-08, 2026-09-09, 2026-12-13.
+// SlopTank modification notice: added or changed by SlopTank on 2026-08-03, 2026-09-08, 2026-09-09, 2026-12-13, 2026-12-14.
 import escapeHtml from 'escape-html';
 
 import { getImageUrl } from 'apps/stable/features/playback/utils/image';
@@ -302,7 +302,9 @@ export default function () {
         } else {
             buttonVisible(context.querySelector('.btnRewind'), item != null);
             buttonVisible(context.querySelector('.btnFastForward'), item != null);
-            context.querySelectorAll('.btnShuffleQueue').forEach(button => buttonVisible(button, canShuffle));
+            context.querySelectorAll('.btnShuffleQueue').forEach(button => {
+                buttonVisible(button, canShuffle);
+            });
         }
         const positionSlider = context.querySelector('.nowPlayingPositionSlider');
 

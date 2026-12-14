@@ -25,7 +25,7 @@ import Events from 'utils/events';
 
 // The now-playing bar reads the current page as soon as it loads, so the router has a history first.
 appRouter.history = { location: { pathname: '/queue' }, listen: () => () => undefined };
-await import('components/nowPlayingBar/nowPlayingBar');
+await loadDynamicModule(() => import('components/nowPlayingBar/nowPlayingBar'), 'components/nowPlayingBar/nowPlayingBar');
 
 const SERVER_ID = 'remote-session-test-server';
 const SESSION_ID = 'session-playing';
@@ -164,7 +164,7 @@ describe('the shuffle button of a controlled player', () => {
 
     afterAll(async () => {
         // The page's item list loads this on attach; finish it before the test DOM goes away.
-        await import('components/multiSelect/multiSelect');
+        await loadDynamicModule(() => import('components/multiSelect/multiSelect'), 'components/multiSelect/multiSelect');
         document.body.innerHTML = '';
         await new Promise(resolve => setTimeout(resolve));
     });
