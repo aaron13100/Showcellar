@@ -251,9 +251,13 @@ const ACTIONS = [
         new DirectoryBrowser().show({ path: '/media' });
     }],
     ['create collection', async () => {
-        answerWith(/\/Items$/, { Items: [] });
-        new CollectionEditor().show({ items: ['item-1'], serverId: SERVER_ID }).catch(ignore);
-        (await find('#txtNewCollectionName')).value = 'Mine';
+        await collectionDialog([]);
+        document.querySelector('#txtNewCollectionName').value = 'Mine';
+        fire(document.querySelector('.newCollectionForm'), 'submit');
+    }],
+    ['add to an existing collection', async () => {
+        await collectionDialog([{ Id: 'box-1', Name: 'Box' }]);
+        document.querySelector('#selectCollectionToAddTo').value = 'box-1';
         fire(document.querySelector('.newCollectionForm'), 'submit');
     }],
     ['map a channel', async () => {
@@ -361,10 +365,10 @@ const ACTIONS = [
     ['save home screen settings', saveSettings('home screen')],
     ['save playback settings', saveSettings('playback')],
     ['save subtitle settings', saveSettings('subtitle')],
-    ['save display settings, the user cannot be read', saveWithoutUser('display')],
-    ['save home screen settings, the user cannot be read', saveWithoutUser('home screen')],
-    ['save playback settings, the user cannot be read', saveWithoutUser('playback')],
-    ['save subtitle settings, the user cannot be read', saveWithoutUser('subtitle')],
+    ['save display settings, the user cannot be read', saveSettings('display', { userUnreadable: true })],
+    ['save home screen settings, the user cannot be read', saveSettings('home screen', { userUnreadable: true })],
+    ['save playback settings, the user cannot be read', saveSettings('playback', { userUnreadable: true })],
+    ['save subtitle settings, the user cannot be read', saveSettings('subtitle', { userUnreadable: true })],
     ['folder picker: refresh', folderPickerReread(content => content.querySelector('.btnRefreshDirectories').click())],
     ['folder picker: typed path', folderPickerReread(content => {
         const input = content.querySelector('#txtDirectoryPickerPath');
@@ -402,18 +406,23 @@ function recordingButton({ program, button, active }) {
     };
 }
 
-function saveSettings(name) {
-    return async () => {
-        const instance = await SETTINGS[name]();
-        await wait(() => expect(spinnerActive()).toBe(false));
-        answerWith(/\/Users\/user-1$/, USER);
-        answerWith(/\/DisplayPreferences\//, { CustomPrefs: {} });
-        instance.submit();
-    };
+/** The add-to-collection dialog, once it has listed the collections there are. */
+async function collectionDialog(collections) {
+    answerWith(/\/Items$/, { Items: collections });
+    new CollectionEditor().show({ items: ['item-1'], serverId: SERVER_ID }).catch(ignore);
+    const select = await find('#selectCollectionToAddTo');
+    // The list's arrival releases the spinner, so a submit before it proves nothing.
+    await wait(() => {
+        expect(select.options).toHaveLength(collections.length + 1);
+        expect(spinnerActive()).toBe(false);
+    });
 }
 
-/** A settings page that loaded, then cannot read the user it is about to save. */
-function saveWithoutUser(name) {
+/**
+ * A settings page that loaded, then a save that fails: every write is refused,
+ * and with `userUnreadable` so is the read of the user that comes before them.
+ */
+function saveSettings(name, { userUnreadable = false } = {}) {
     return async () => {
         answerWith(/\/Users\/user-1$/, USER);
         answerWith(/\/DisplayPreferences\//, { CustomPrefs: {} });
@@ -426,7 +435,9 @@ function saveWithoutUser(name) {
         await wait(() => expect(spinnerActive()).toBe(false));
         // The page really loaded, so what fails next is the save.
         expect(banners()).toBe('');
-        server.refuseWith(/\/Users\/user-1$/, 503);
+        if (userUnreadable) {
+            server.refuseWith(/\/Users\/user-1$/, 503);
+        }
         instance.submit();
     };
 }
