@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-12-13.
+// SlopTank modification notice: added or changed by SlopTank on 2026-12-13, 2026-12-14.
 /**
  * Regression (t_261204_160422_448): from a second browser controlling a
  * playing one, the shuffle and repeat buttons showed nothing, the shuffle
@@ -9,6 +9,11 @@
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
+// Loaded here, not inside a hook: loading these takes longer than a hook's time limit on a busy machine.
+import RemoteControl from 'components/remotecontrol/remotecontrol';
+import { appRouter } from 'components/router/appRouter';
+import queueTemplate from 'controllers/playback/queue/index.html';
+import 'plugins/sessionPlayer/plugin';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 import { getCommands } from 'components/itemContextMenu';
 import { playbackManager } from 'components/playback/playbackmanager';
@@ -17,6 +22,10 @@ import globalize from 'lib/globalize';
 import serverNotifications from 'scripts/serverNotifications';
 import { loadDynamicModule } from 'utils/dynamicImport';
 import Events from 'utils/events';
+
+// The now-playing bar reads the current page as soon as it loads, so the router has a history first.
+appRouter.history = { location: { pathname: '/queue' }, listen: () => () => undefined };
+await import('components/nowPlayingBar/nowPlayingBar');
 
 const SERVER_ID = 'remote-session-test-server';
 const SESSION_ID = 'session-playing';
@@ -144,13 +153,8 @@ describe('controlling another session', () => {
 describe('the shuffle button of a controlled player', () => {
     let queuePage;
 
-    beforeAll(async () => {
-        const { appRouter } = await import('components/router/appRouter');
-        appRouter.history = { location: { pathname: '/queue' }, listen: () => () => undefined };
-        await import('components/nowPlayingBar/nowPlayingBar');
-        const { default: RemoteControl } = await import('components/remotecontrol/remotecontrol');
-        const { default: template } = await import('controllers/playback/queue/index.html');
-        document.body.insertAdjacentHTML('beforeend', '<div class="backdropContainer"></div><div class="backgroundContainer"></div>' + template);
+    beforeAll(() => {
+        document.body.insertAdjacentHTML('beforeend', '<div class="backdropContainer"></div><div class="backgroundContainer"></div>' + queueTemplate);
         queuePage = document.querySelector('#nowPlayingPage');
         window.CustomElements.upgradeSubtree(queuePage);
         const remoteControl = new RemoteControl();
