@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-12-04.
+// SlopTank modification notice: added or changed by SlopTank on 2026-12-04, 2026-12-14.
 /**
  * Commit gate: refuses staged JavaScript that calls or reads a name nothing
  * defines (ESLint `no-undef`), checked on the staged bytes.
@@ -16,15 +16,21 @@
  * from eslint.environments.mjs, the same entries eslint.config.mjs uses.
  * Inline `globals` and disable comments still apply. TypeScript files are left
  * to the type checker, which already refuses an undefined name.
+ *
+ * Import only `eslint/universal` and `@typescript-eslint/parser`: the `eslint`
+ * and `typescript-eslint` entry points also load the ESLint class and every
+ * rule of the plugin, hundreds more files, which on a slow busy disk cost this
+ * gate over a minute of a commit.
  */
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { Linter } from 'eslint';
+// eslint-disable-next-line import/no-unresolved -- @typescript-eslint/parser publishes only an exports map, which the installed node resolver cannot read; Node resolves it
+import * as typescriptParser from '@typescript-eslint/parser';
+// eslint-disable-next-line import/no-unresolved -- eslint/universal is an exports-map subpath, which the installed node resolver cannot read; Node resolves it
+import { Linter } from 'eslint/universal';
 import globals from 'globals';
-// eslint-disable-next-line import/no-unresolved -- typescript-eslint publishes only an exports map, which the installed node resolver cannot read; Node resolves it (as in eslint.config.mjs)
-import tseslint from 'typescript-eslint';
 
 import { runtimeEnvironments } from '../eslint.environments.mjs';
 import { GIT_BINARY_CANDIDATES, findGitBinary } from './gitBinary.mjs';
@@ -33,7 +39,7 @@ const LINTED_EXTENSIONS = /\.[cm]?jsx?$/;
 
 /**
  * The gate's flat config: the language options the full configuration takes
- * from its presets (typescript-eslint's base sets its parser and ES modules
+ * from its presets (typescript-eslint's base sets this parser and ES modules
  * for every file, the React and jsx-a11y presets enable JSX, and
  * eslint-plugin-compat's flat/recommended gives every file the browser
  * globals), the shared runtime environments, and `no-undef` as the only rule.
@@ -45,7 +51,7 @@ const LINTED_EXTENSIONS = /\.[cm]?jsx?$/;
 export const undefinedNamesConfig = [
     {
         languageOptions: {
-            parser: tseslint.parser,
+            parser: typescriptParser,
             sourceType: 'module',
             parserOptions: { ecmaFeatures: { jsx: true } },
             globals: { ...globals.browser }
