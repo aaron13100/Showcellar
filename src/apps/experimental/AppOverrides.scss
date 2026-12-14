@@ -1,3 +1,4 @@
+/* SlopTank modification notice: added or changed by SlopTank on 2026-12-14. */
 // Default MUI breakpoints
 // https://mui.com/material-ui/customization/breakpoints/#default-breakpoints
 $mui-bp-sm: 600px;
@@ -32,13 +33,18 @@ $mui-bp-xl: 1536px;
         // Fix backdrop position on mobile item details page
         margin-top: 0 !important;
 
-        // Add a subtle gradient over the backdrop to ensure the app bar buttons are visible
+        // The app bar floats clear over this artwork until the page scrolls. This scrim keeps the
+        // bar's text and icons readable on any artwork: it paints above the artwork layer, carries
+        // the theme's header colour behind both rows of the phone header, then fades out.
         &::before {
-            display: block;
             content: "";
-            height: 100%;
-            width: 100%;
-            background: linear-gradient(180deg, rgba(32, 32, 32, 0.6) 0%, rgba(32, 32, 32, 0.2) 4rem, rgba(0, 0, 0, 0) 50%);
+            position: absolute;
+            z-index: 1;
+            inset: 0 0 auto;
+            height: 11rem;
+            pointer-events: none;
+            opacity: 0.75;
+            background: linear-gradient(180deg, var(--jf-palette-AppBar-defaultBg) 5.5rem, transparent);
         }
     }
 }
