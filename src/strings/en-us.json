@@ -1516,7 +1516,7 @@
     "Quality": "Quality",
     "QuickConnect": "Quick Connect",
     "QuickConnectActivationSuccessful": "Successfully activated",
-    "QuickConnectAuthorizeCode": "Enter code {0} to login",
+    "QuickConnectAuthorizeCode": "On a device where you're already signed in, select your profile icon, then Quick Connect. Enter code {0} and select Authorize.",
     "QuickConnectAuthorizeFail": "Unknown Quick Connect code",
     "QuickConnectAuthorizeSuccess": "You have successfully authenticated your device!",
     "QuickConnectDeactivated": "Quick Connect was deactivated before the login request could be approved",
