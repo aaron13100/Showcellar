@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-07-23, 2026-08-03, 2026-08-12, 2026-08-27, 2026-09-08, 2026-09-09, 2026-10-06, 2026-11-15, 2026-11-29, 2026-12-13.
+// SlopTank modification notice: added or changed by SlopTank on 2026-07-23, 2026-08-03, 2026-08-12, 2026-08-27, 2026-09-08, 2026-09-09, 2026-10-06, 2026-11-15, 2026-11-29, 2026-12-13, 2026-12-17.
 import { ThemeProvider } from '@mui/material/styles';
 import React from 'react';
 import {
@@ -81,6 +81,8 @@ const canonicalLibraries: Record<CanonicalLibraryPath, {
     }
 };
 
+const canonicalLibraryPaths = Object.keys(canonicalLibraries) as CanonicalLibraryPath[];
+
 function canonicalLibraryRoute(path: CanonicalLibraryPath): RouteObject {
     const definition = canonicalLibraries[path];
     if (!isExperimentalLayout && definition.stablePage) {
@@ -134,7 +136,16 @@ const router = createBrowserRouter([
                         path: 'w/:permalinkId',
                         element: <PermalinkRouteBoundary purpose='watch' />
                     },
-                    ...Object.keys(canonicalLibraries).map(path => canonicalLibraryRoute(path as CanonicalLibraryPath)),
+                    // The drawer also reads the app route lists, so their own
+                    // library entries stay although these routes shadow them.
+                    ...canonicalLibraryPaths.map(canonicalLibraryRoute),
+                    // Old /web library addresses redirect from inside the shared
+                    // layout: the header is filled once per page load, so
+                    // unmounting it for a redirect leaves it empty.
+                    ...canonicalLibraryPaths.map(path => ({
+                        path: `web/${path}`,
+                        element: <LegacyLibraryRedirect path={path} />
+                    })),
                     {
                         path: ':permalinkId',
                         element: <PermalinkRouteBoundary purpose='info' />
@@ -177,11 +188,6 @@ export default function RootAppRouter() {
  */
 function RootAppLayout() {
     const location = useLocation();
-    const legacyLibraryPath = canonicalLibraryPath(location.pathname);
-    if (legacyLibraryPath) {
-        return <LegacyLibraryRedirect path={legacyLibraryPath} />;
-    }
-
     const isNewLayoutPath = Object.values(DASHBOARD_APP_PATHS)
         .some(path => location.pathname.startsWith(`/web/${path}`));
 
@@ -199,16 +205,6 @@ function RootAppLayout() {
             <Outlet />
         </ThemeProvider>
     );
-}
-
-function canonicalLibraryPath(pathname: string): CanonicalLibraryPath | null {
-    switch (pathname) {
-        case '/web/movies': return 'movies';
-        case '/web/music': return 'music';
-        case '/web/tv': return 'tv';
-        case '/web/homevideos': return 'homevideos';
-        default: return null;
-    }
 }
 
 function LegacyLibraryRedirect({ path }: Readonly<{ path: CanonicalLibraryPath }>) {

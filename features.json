@@ -171,6 +171,14 @@
           ]
         },
         {
+          "id": "root_route_chrome.home_returns_after_a_library_and_back",
+          "type": "happy",
+          "requiredAssertions": [
+            "home_sections_shown",
+            "header_tabs_present"
+          ]
+        },
+        {
           "id": "root_route_chrome.malformed_permalink_keeps_the_toolbar",
           "type": "unhappy",
           "failureClass": "not_found",

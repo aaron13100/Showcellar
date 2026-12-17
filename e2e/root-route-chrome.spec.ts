@@ -1,7 +1,8 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-08-12, 2026-08-27, 2026-09-02, 2026-09-09.
+// SlopTank modification notice: added or changed by SlopTank on 2026-08-12, 2026-08-27, 2026-09-02, 2026-09-09, 2026-12-17.
 import { expect } from '@playwright/test';
 
 import { test, login, onScreenState } from './fixtures';
+import { loadScaledMs } from './load-scaled-bounds';
 
 test.setTimeout(180_000);
 
@@ -122,3 +123,30 @@ test('a well-formed alias the server never issued keeps the app toolbar', async 
     expect(toolbar.found, `app toolbar missing on the permalink message page: ${JSON.stringify(toolbar)}`).toBe(true);
     expect(toolbar.insideViewport, `app toolbar off-screen on the permalink message page: ${JSON.stringify(toolbar)}`).toBe(true);
 });
+
+// Opening a library passes through its old /web address, which redirects. The
+// header is filled once per page load, so a redirect that remounts the chrome
+// leaves it empty, and Home renders nothing without its tab strip.
+
+// Both layouts: TVs use the stable one, where the header is the visible chrome.
+for (const layout of [ 'experimental', 'desktop' ]) {
+    // @covers root_route_chrome.home_returns_after_a_library_and_back
+    test(`Home keeps its sections after opening a library and pressing Back (${layout} layout)`, async ({ page, config }) => {
+        test.setTimeout(loadScaledMs(180_000));
+        await page.addInitScript(value => localStorage.setItem('layout', value), layout);
+        await login(page, config.username, config.password);
+        const homeTab = page.locator('#indexPage:not(.hide) #homeTab.is-active');
+        const homeCard = homeTab.locator('.card').first();
+        await expect(homeCard).toBeVisible({ timeout: loadScaledMs(60_000) });
+
+        await homeTab.locator('a[href*="movies"]').first().click();
+        await page.waitForURL(/\/movies/);
+        await expect(page.locator('.page:not(.hide):not(#indexPage) .card:visible, main .card:visible').first())
+            .toBeVisible({ timeout: loadScaledMs(60_000) });
+        await page.goBack();
+        await page.waitForURL(/\/web\/home/);
+
+        await expect(homeCard).toBeVisible({ timeout: loadScaledMs(30_000) });
+        await expect(page.locator('.headerTabs [is="emby-tabs"]')).toHaveCount(1);
+    });
+}
