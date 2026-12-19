@@ -1,11 +1,17 @@
 #!/bin/sh
-# SlopTank modification notice: added or changed by SlopTank on 2026-12-04.
+# SlopTank modification notice: added or changed by SlopTank on 2026-12-04, 2026-12-19.
 #
 # SlopTank web's own commit gates. The managed public-boundary pre-commit hook
 # (tools/install-public-boundary-guard.sh in the parent mediaserver checkout)
 # runs this file after its boundary check, from the working tree being
 # committed. SlopTank-server keeps its gates in the same place. Every failing
 # step names its cause on stderr and exits non-zero.
+#
+# The notice, features and undefined-names gates only read the index and each
+# waits on a cold, busy disk for minutes, so they run side by side and the
+# chain takes as long as the slowest one instead of the sum (the sum passed the
+# global hook's 180 s ceiling on 2026-12-19). Each gate's output is held back
+# and printed whole, in a fixed order, so a failure report is never interleaved.
 set -u
 
 if ! repository_root=$(git rev-parse --show-toplevel); then
@@ -22,61 +28,89 @@ notice_checker="$media_root/tools/check-gpl-modified-file-notices.py"
 # GPL per-file modification notices: every file SlopTank adds or changes carries
 # a dated notice. Checking the staged bytes here refuses a missing or stale
 # notice at commit time instead of leaving it for the release gate to find.
-if [ ! -f "$notice_checker" ]; then
-    echo "SlopTank notice hook: checker not found at $notice_checker; set SLOPTANK_MEDIA_ROOT to the mediaserver checkout." >&2
-    exit 1
-fi
-if ! python3 "$notice_checker" check --repository web --staged --repo-path "$repository_root"; then
-    echo "SlopTank notice hook: put each expected notice line above into its file, restage it, and commit again." >&2
-    exit 1
-fi
+notice_gate() {
+    if [ ! -f "$notice_checker" ]; then
+        echo "SlopTank notice hook: checker not found at $notice_checker; set SLOPTANK_MEDIA_ROOT to the mediaserver checkout." >&2
+        return 1
+    fi
+    if ! python3 "$notice_checker" check --repository web --staged --repo-path "$repository_root"; then
+        echo "SlopTank notice hook: put each expected notice line above into its file, restage it, and commit again." >&2
+        return 1
+    fi
+}
 
 # features-gate: run the application validator when the staged tree includes
 # its manifest. Refuse manifest deletion and app trees without their manifest;
 # a static-only gh-pages tree has neither and does not need feature validation.
-if ! indexed_manifest=$(git ls-files --cached -- features.json); then
-    echo "features-gate: unable to read the index (git ls-files failed); refusing to proceed." >&2
-    exit 1
-fi
-if ! head_manifest=$(git ls-tree --name-only HEAD -- features.json); then
-    echo "features-gate: unable to read the HEAD tree (git ls-tree failed); refusing to proceed." >&2
-    exit 1
-fi
-if [ -n "$indexed_manifest" ]; then
-    if ! command -v node >/dev/null; then
-        echo "features-gate: node not found; refusing to proceed (fail closed)." >&2
-        exit 1
+features_gate() {
+    if ! indexed_manifest=$(git ls-files --cached -- features.json); then
+        echo "features-gate: unable to read the index (git ls-files failed); refusing to proceed." >&2
+        return 1
     fi
-    if ! node "$repository_root/scripts/validate-features.mjs" --staged --features "$repository_root/features.json"; then
-        echo "features-gate: scripts/validate-features.mjs refused the staged tree (its report is above)." >&2
-        exit 1
+    if ! head_manifest=$(git ls-tree --name-only HEAD -- features.json); then
+        echo "features-gate: unable to read the HEAD tree (git ls-tree failed); refusing to proceed." >&2
+        return 1
     fi
-elif [ -n "$head_manifest" ]; then
-    echo "features-gate: features.json exists in HEAD but is absent from the index; refusing to proceed." >&2
-    exit 1
-else
-    if ! indexed_app_paths=$(git ls-files --cached -- src/ scripts/ package.json); then
-        echo "features-gate: unable to inspect indexed application paths; refusing to proceed." >&2
-        exit 1
+    if [ -n "$indexed_manifest" ]; then
+        if ! command -v node >/dev/null; then
+            echo "features-gate: node not found; refusing to proceed (fail closed)." >&2
+            return 1
+        fi
+        if ! node "$repository_root/scripts/validate-features.mjs" --staged --features "$repository_root/features.json"; then
+            echo "features-gate: scripts/validate-features.mjs refused the staged tree (its report is above)." >&2
+            return 1
+        fi
+    elif [ -n "$head_manifest" ]; then
+        echo "features-gate: features.json exists in HEAD but is absent from the index; refusing to proceed." >&2
+        return 1
+    else
+        if ! indexed_app_paths=$(git ls-files --cached -- src/ scripts/ package.json); then
+            echo "features-gate: unable to inspect indexed application paths; refusing to proceed." >&2
+            return 1
+        fi
+        if [ -n "$indexed_app_paths" ]; then
+            echo "features-gate: indexed application paths require features.json; refusing to proceed." >&2
+            return 1
+        fi
+        echo "features-gate: inapplicable to this static tree (features.json and application paths are absent)."
     fi
-    if [ -n "$indexed_app_paths" ]; then
-        echo "features-gate: indexed application paths require features.json; refusing to proceed." >&2
-        exit 1
-    fi
-    echo "features-gate: inapplicable to this static tree (features.json and application paths are absent)."
-fi
+}
 
 # undefined-names gate: staged JavaScript must not call or read a name nothing
 # defines. The full typed lint is too slow for any hook here, so a module split
 # that left a caller behind bundled cleanly and failed only at run time (the
 # item page's Share command, 2026-10-06 to 2026-12-04). This runs no-undef
 # alone, with the full lint's parser and environments, on the staged bytes.
-if ! command -v node >/dev/null; then
-    echo "undefined-names gate: node not found; refusing to proceed (fail closed)." >&2
+undefined_names_gate() {
+    if ! command -v node >/dev/null; then
+        echo "undefined-names gate: node not found; refusing to proceed (fail closed)." >&2
+        return 1
+    fi
+    if ! node "$repository_root/scripts/check-staged-undefined-names.mjs"; then
+        echo "undefined-names gate: scripts/check-staged-undefined-names.mjs refused the staged files (its report is above)." >&2
+        return 1
+    fi
+}
+
+# Run the three read-only gates concurrently, then report each one in order.
+gate_output=$(mktemp -d "${TMPDIR:-/private/tmp}/sloptank-web-gates.XXXXXX") || {
+    echo "SlopTank web gates: cannot create a scratch directory (mktemp -d failed); refusing to proceed." >&2
     exit 1
-fi
-if ! node "$repository_root/scripts/check-staged-undefined-names.mjs"; then
-    echo "undefined-names gate: scripts/check-staged-undefined-names.mjs refused the staged files (its report is above)." >&2
+}
+for gate in notice_gate features_gate undefined_names_gate; do
+    ( "$gate" ) >"$gate_output/$gate.out" 2>&1 &
+    echo "$!" >"$gate_output/$gate.pid"
+done
+gates_failed=0
+for gate in notice_gate features_gate undefined_names_gate; do
+    if ! wait "$(cat "$gate_output/$gate.pid")"; then
+        gates_failed=1
+    fi
+    cat "$gate_output/$gate.out" >&2
+done
+rm -r "$gate_output"
+if [ "$gates_failed" -ne 0 ]; then
+    echo "SlopTank web gates: at least one gate above refused the staged tree (see its report)." >&2
     exit 1
 fi
 # The full dependency graph gates npm run build:production. It exceeds the
