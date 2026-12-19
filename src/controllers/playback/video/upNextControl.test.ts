@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-10-07, 2026-11-15, 2026-12-04, 2026-12-10.
+// SlopTank modification notice: added or changed by SlopTank on 2026-10-07, 2026-11-15, 2026-12-04, 2026-12-10, 2026-12-19.
 /**
  * Up Next prompt timing (c189, c331).
  *
@@ -34,6 +34,7 @@ import * as userSettings from 'scripts/settings/userSettings';
 // resolves from cache; see the module comment above.
 import '../../../components/upnextdialog/upnextdialog';
 import { createEpisodeContentEndRequestTracker, fetchEpisodeContentEnd } from './episodeContentEnd';
+import { createOsdInset } from './osdInset';
 import { createOsdVisibility } from './osdVisibility';
 import { createUpNextControl } from './upNextControl';
 
@@ -73,7 +74,8 @@ function createUpNext({ overlayEnabled = true, queued = NEXT_EPISODE, fetchNext 
         headerElement: view.querySelector('.osdHeader') as HTMLElement,
         osdBottomElement: controls,
         canAutoHide: () => false,
-        toggleSubtitleSync: () => undefined
+        toggleSubtitleSync: () => undefined,
+        osdInset: createOsdInset({ controlsElement: controls })
     });
     userSettings.enableNextVideoInfoOverlay(overlayEnabled);
     const upNext = createUpNextControl({ view, playback, osd });
