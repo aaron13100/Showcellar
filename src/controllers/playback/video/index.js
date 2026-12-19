@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-07-18, 2026-07-19, 2026-07-22, 2026-07-23, 2026-07-24, 2026-07-28, 2026-08-01, 2026-08-03, 2026-08-09, 2026-08-11, 2026-08-28, 2026-09-08, 2026-09-09, 2026-09-23, 2026-09-24, 2026-09-29, 2026-10-07, 2026-10-13, 2026-10-16, 2026-11-01, 2026-11-15, 2026-12-04, 2026-12-10, 2026-12-11.
+// SlopTank modification notice: added or changed by SlopTank on 2026-07-18, 2026-07-19, 2026-07-22, 2026-07-23, 2026-07-24, 2026-07-28, 2026-08-01, 2026-08-03, 2026-08-09, 2026-08-11, 2026-08-28, 2026-09-08, 2026-09-09, 2026-09-23, 2026-09-24, 2026-09-29, 2026-10-07, 2026-10-13, 2026-10-16, 2026-11-01, 2026-11-15, 2026-12-04, 2026-12-10, 2026-12-11, 2026-12-19.
 /**
  * Video OSD controller: the composition root for the video playback page.
  *
@@ -61,6 +61,7 @@ import { getOpenedDialog } from './videoDialogState';
 import { createSubtitleHotkey } from './subtitleHotkey';
 import { currentTimeMs } from 'utils/clock';
 import { createNowPlayingDetails } from './nowPlayingDetails';
+import { createOsdInset } from './osdInset';
 import { createOsdVisibility } from './osdVisibility';
 import { createPositionDisplay } from './positionDisplay';
 import { createSettingsOverlays } from './settingsOverlays';
@@ -553,6 +554,7 @@ export default function (view) {
     const osd = createOsdVisibility({
         headerElement,
         osdBottomElement,
+        osdInset: createOsdInset({ controlsElement: osdBottomElement.querySelector('.osdControls') }),
         canAutoHide: () => !videoInputControl.isMouseDown() && !getOpenedDialog()
             && !subtitleTrackMenu.hasOpenOverlay()
             && currentPlayer && !playbackManager.paused(currentPlayer),

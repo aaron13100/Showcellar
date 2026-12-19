@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-12-04, 2026-12-10.
+// SlopTank modification notice: added or changed by SlopTank on 2026-12-04, 2026-12-10, 2026-12-19.
 /**
  * Player behaviour at stream start: creating the video element (only the
  * player's own stylesheet may come before the element is handed over), and
@@ -8,6 +8,8 @@ import { createServer } from 'node:http';
 import { transferableAbortController } from 'node:util';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { EventType } from 'constants/eventType';
+import Events from '../../utils/events.ts';
 import HtmlVideoPlayer from './plugin';
 
 const players = [];
@@ -50,6 +52,45 @@ describe('creating the video element', () => {
         const container = document.querySelector('.videoPlayerContainer');
         expect(container?.style.animation, 'the zoom-in still plays').toContain('htmlvideoplayer-zoomin');
         expect(created, 'the stream must not wait for the zoom-in to end').toBe(container.querySelector('video'));
+    });
+});
+
+describe('subtitles while the playback controls are visible', () => {
+    const videoHeight = 720;
+    const controlsHeight = 140;
+
+    async function startPlayerWithSampleLine() {
+        const player = new HtmlVideoPlayer();
+        players.push(player);
+        const video = await player.createMediaElement({ fullscreen: true });
+        // jsdom lays nothing out: give the video the height the subtitle position is a share of.
+        Object.defineProperty(video, 'clientHeight', { configurable: true, value: videoHeight });
+        player.setSubtitleAppearancePreview({ sampleText: 'A sample subtitle line' });
+        const container = document.querySelector('.videoSubtitles');
+        return { player, container, topPercent: () => parseFloat(container.style.top) };
+    }
+
+    it('moves the subtitle line above the controls and puts it back when they hide', async () => {
+        const { container, topPercent } = await startPlayerWithSampleLine();
+        const chosenTop = topPercent();
+        expect(chosenTop, 'default position').toBeCloseTo(88.125, 3);
+
+        Events.trigger(document, EventType.VIDEO_OSD_INSET, [ controlsHeight ]);
+        const bottomOfLine = topPercent() / 100 * videoHeight;
+        expect(bottomOfLine, 'lower edge clears the controls').toBeLessThanOrEqual(videoHeight - controlsHeight);
+        expect(container.style.transform).toBe('translateY(-100%)');
+
+        Events.trigger(document, EventType.VIDEO_OSD_INSET, [ 0 ]);
+        expect(topPercent(), 'back at the chosen position').toBeCloseTo(chosenTop, 6);
+    });
+
+    it('leaves a subtitle line that is already above the controls where it is', async () => {
+        const { player, topPercent } = await startPlayerWithSampleLine();
+        player.setSubtitleAppearancePreview({ sampleText: 'A sample subtitle line', verticalPosition: -15 });
+        const chosenTop = topPercent();
+
+        Events.trigger(document, EventType.VIDEO_OSD_INSET, [ controlsHeight ]);
+        expect(topPercent()).toBeCloseTo(chosenTop, 6);
     });
 });
 

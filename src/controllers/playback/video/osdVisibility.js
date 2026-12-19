@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-09-24, 2026-11-15.
+// SlopTank modification notice: added or changed by SlopTank on 2026-09-24, 2026-11-15, 2026-12-19.
 /**
  * Owns whether the video OSD chrome (header and bottom controls) is shown,
  * its slide animations, and the idle auto-hide timer.
@@ -20,10 +20,11 @@ import dom from '../../../utils/dom';
  * @param {HTMLElement} options.osdBottomElement - The bottom OSD controls container.
  * @param {Function} options.canAutoHide - Returns whether idle conditions this module does not own allow auto-hiding the OSD.
  * @param {Function} options.toggleSubtitleSync - Toggles the subtitle sync overlay; called with 'hide' to force-hide it.
+ * @param {{ show: Function, hide: Function }} options.osdInset - Publishes the height the shown controls cover (see ./osdInset).
  * @returns {{ showOsd: Function, hideOsd: Function, toggleOsd: Function, resetIdle: Function, stopOsdHideTimer: Function, getVisibleMenu: Function, setVisibleMenu: Function }}
  */
 export function createOsdVisibility(options) {
-    const { headerElement, osdBottomElement, canAutoHide, toggleSubtitleSync } = options;
+    const { headerElement, osdBottomElement, canAutoHide, toggleSubtitleSync, osdInset } = options;
 
     let currentVisibleMenu;
     let osdHideTimeout;
@@ -107,6 +108,9 @@ export function createOsdVisibility(options) {
         Events.trigger(document, EventType.SHOW_VIDEO_OSD, [ true ]);
         slideDownToShow(headerElement);
         showMainOsdControls(focusElement);
+        if (currentVisibleMenu === 'osd') {
+            osdInset.show();
+        }
         resetIdle();
     }
 
@@ -114,6 +118,7 @@ export function createOsdVisibility(options) {
         Events.trigger(document, EventType.SHOW_VIDEO_OSD, [ false ]);
         slideUpToHide(headerElement);
         hideMainOsdControls();
+        osdInset.hide();
         mouseManager.hideCursor();
     }
 

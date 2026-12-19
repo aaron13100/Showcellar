@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-03-12, 2026-07-18, 2026-07-19, 2026-07-22, 2026-07-23, 2026-07-24, 2026-07-25, 2026-07-26, 2026-07-31, 2026-08-09, 2026-08-29, 2026-09-08, 2026-09-09, 2026-09-27, 2026-09-30, 2026-10-01, 2026-10-07, 2026-10-08, 2026-10-13, 2026-10-16, 2026-11-01, 2026-11-05, 2026-11-15, 2026-11-29, 2026-12-04, 2026-12-08, 2026-12-10, 2026-12-13.
+// SlopTank modification notice: added or changed by SlopTank on 2026-03-12, 2026-07-18, 2026-07-19, 2026-07-22, 2026-07-23, 2026-07-24, 2026-07-25, 2026-07-26, 2026-07-31, 2026-08-09, 2026-08-29, 2026-09-08, 2026-09-09, 2026-09-27, 2026-09-30, 2026-10-01, 2026-10-07, 2026-10-08, 2026-10-13, 2026-10-16, 2026-11-01, 2026-11-05, 2026-11-15, 2026-11-29, 2026-12-04, 2026-12-08, 2026-12-10, 2026-12-13, 2026-12-19.
 import { fetchWithTimeout } from 'utils/fetch';
 import DOMPurify from 'dompurify';
 import debounce from 'lodash-es/debounce';
@@ -13,6 +13,7 @@ import { useCustomSubtitles } from 'apps/stable/features/playback/utils/subtitle
 // being added to that list resolved to `undefined` here at runtime.
 import * as subtitleAppearanceHelper from 'components/subtitlesettings/subtitleappearancehelper';
 import { AppFeature } from 'constants/appFeature';
+import { EventType } from 'constants/eventType';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 import { currentSettings as userSettings } from 'scripts/settings/userSettings';
 import { MediaError } from 'types/mediaError';
@@ -491,6 +492,12 @@ export class HtmlVideoPlayer {
      * @type {number | null}
      */
     #pendingSubtitleOffset = null;
+    /**
+     * Height in CSS pixels of the playback controls covering the bottom of the
+     * video while they are visible, 0 otherwise. Subtitles are kept above it.
+     * @type {number}
+     */
+    #subtitleBottomInset = 0;
     /**
      * @type {number}
      */
@@ -1250,6 +1257,8 @@ export class HtmlVideoPlayer {
     }
 
     destroy(options) {
+        Events.off(document, EventType.VIDEO_OSD_INSET, this.#onOsdInset);
+        this.#subtitleBottomInset = 0;
         this.#detachStallRecovery();
         this.setSubtitleOffset.cancel();
         this.clearSubtitleAppearancePreview();
@@ -2428,7 +2437,36 @@ export class HtmlVideoPlayer {
             delete appearancePreview.sampleText;
             Object.assign(settings, appearancePreview);
         }
+
+        const videoHeight = this.#mediaElement?.clientHeight;
+        if (this.#subtitleBottomInset > 0 && videoHeight > 0) {
+            // Visible controls reserve the video's bottom band. The limit lives
+            // in the position setting itself, so the custom element, native
+            // cues, libass and the preview line all follow the same value.
+            settings.verticalPosition = subtitleAppearanceHelper.limitVerticalPositionAboveReservedBottom(
+                settings.verticalPosition,
+                settings.textSize,
+                this.#subtitleBottomInset / videoHeight * 100);
+        }
         return settings;
+    }
+
+    /**
+     * Keep subtitles above the playback controls: while they cover the bottom
+     * `inset` pixels of the video the subtitle position is limited to the area
+     * above them, and it returns to the chosen position when the inset is 0.
+     * The position preference itself is never written.
+     * @param {number} inset - Height in CSS pixels the controls cover.
+     * @returns {void}
+     */
+    setSubtitleBottomInset(inset) {
+        const next = Number.isFinite(inset) ? Math.max(0, inset) : 0;
+        if (next === this.#subtitleBottomInset) {
+            return;
+        }
+
+        this.#subtitleBottomInset = next;
+        this.updateSubtitleAppearance();
     }
 
     /**
@@ -2683,11 +2721,20 @@ export class HtmlVideoPlayer {
             const videoEntry = entries.find(entry => entry.target === videoElement);
             if (videoEntry) {
                 this.#subtitleBaseline.setVideoHeight(videoEntry.contentRect.height);
+                if (this.#subtitleBottomInset > 0) {
+                    // The reserved band is a share of the video height.
+                    this.updateSubtitleAppearance();
+                }
             }
         });
         this.#subtitleResizeObserver.observe(videoElement);
         this.#subtitleBaseline.setVideoHeight(videoElement.clientHeight);
+
+        Events.off(document, EventType.VIDEO_OSD_INSET, this.#onOsdInset);
+        Events.on(document, EventType.VIDEO_OSD_INSET, this.#onOsdInset);
     }
+
+    #onOsdInset = (_event, inset) => this.setSubtitleBottomInset(inset);
 
     /**
      * Publish the shared subtitle baseline to every renderer: the CSS
@@ -2795,7 +2842,7 @@ export class HtmlVideoPlayer {
 
             console.debug(`downloaded ${data.TrackEvents.length} track events`);
 
-            const subtitleAppearance = userSettings.getSubtitleAppearanceSettings();
+            const subtitleAppearance = this.getEffectiveAppearanceSettings();
             const cuePosition = subtitleAppearanceHelper.getSubtitleVerticalPosition(
                 subtitleAppearance.verticalPosition,
                 subtitleAppearance.textSize);

@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-07-22, 2026-07-24, 2026-07-25, 2026-07-26, 2026-07-31, 2026-08-09, 2026-08-29, 2026-09-09, 2026-10-01, 2026-11-01, 2026-11-15.
+// SlopTank modification notice: added or changed by SlopTank on 2026-07-22, 2026-07-24, 2026-07-25, 2026-07-26, 2026-07-31, 2026-08-09, 2026-08-29, 2026-09-09, 2026-10-01, 2026-11-01, 2026-11-15, 2026-12-19.
 /**
  * Subtitle settings visual helper.
  * @module components/subtitleSettings/subtitleAppearanceHelper
@@ -22,6 +22,48 @@ const VERTICAL_POSITION_REFERENCE_BOTTOM = -4;
 const VERTICAL_POSITION_BOTTOM_PERCENT = 94;
 
 /**
+ * Half of one normally-spaced subtitle line, as a percentage of video height.
+ * @param {string|number} [textSize] - Effective text-size setting.
+ * @returns {number} Half-line height in percent.
+ */
+function getHalfLinePercentage(textSize) {
+    return SUBTITLE_HEIGHT_RATIO
+        * SUBTITLE_LINE_HEIGHT_RATIO
+        * getTextSizeMultiplier(textSize)
+        * 50;
+}
+
+/**
+ * Keep subtitles above a band the player reserves at the bottom of the video
+ * (the playback controls while they are visible). The chosen position is only
+ * ever raised out of the band, never lowered, so a position already above it
+ * is untouched. The result is an ordinary position setting, so every renderer
+ * (custom element, native cue, ASS canvas, appearance preview) follows it
+ * through getSubtitleVerticalPosition without a renderer-specific rule. The
+ * lower edge ends half a line above the band: native cues anchor on their
+ * centre, so that keeps even a one-line native cue clear of it.
+ * @param {string|number} position - Persisted vertical-position setting.
+ * @param {string|number} [textSize] - Effective text-size setting.
+ * @param {number} reservedBottomPercent - Height of the reserved band as a percentage of video height; zero or less reserves nothing.
+ * @returns {string|number} The position unchanged, or the highest setting whose lower edge clears the band (never above the top endpoint).
+ */
+export function limitVerticalPositionAboveReservedBottom(position, textSize, reservedBottomPercent) {
+    if (!(reservedBottomPercent > 0)) {
+        return position;
+    }
+
+    const limit = 100 - reservedBottomPercent - getHalfLinePercentage(textSize);
+    if (getSubtitleVerticalPosition(position, textSize).percentage <= limit) {
+        return position;
+    }
+
+    const fraction = Math.min(1, Math.max(0, limit / VERTICAL_POSITION_BOTTOM_PERCENT));
+    const limited = VERTICAL_POSITION_TOP
+        + fraction * (VERTICAL_POSITION_REFERENCE_BOTTOM - VERTICAL_POSITION_TOP);
+    return String(limited);
+}
+
+/**
  * Map the persisted line-style setting onto a lower-edge anchor in the video.
  * The top endpoint leaves half of one normally-spaced subtitle line visible;
  * the historical -4 reference retains the established placement of saved
@@ -38,10 +80,7 @@ export function getSubtitleVerticalPosition(position, textSize) {
         VERTICAL_POSITION_DEFAULT;
     const fraction = (value - VERTICAL_POSITION_TOP)
         / (VERTICAL_POSITION_REFERENCE_BOTTOM - VERTICAL_POSITION_TOP);
-    const halfLinePercentage = SUBTITLE_HEIGHT_RATIO
-        * SUBTITLE_LINE_HEIGHT_RATIO
-        * getTextSizeMultiplier(textSize)
-        * 50;
+    const halfLinePercentage = getHalfLinePercentage(textSize);
     const centerPercentage = fraction * VERTICAL_POSITION_BOTTOM_PERCENT;
     // Position is a lower-edge contract, so text size never moves a cue once
     // the chosen edge has enough room. Only clamp the top of the range, where

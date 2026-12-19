@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-07-22, 2026-07-23, 2026-07-24, 2026-07-25, 2026-07-26, 2026-07-31, 2026-08-29, 2026-09-09, 2026-10-01, 2026-11-15.
+// SlopTank modification notice: added or changed by SlopTank on 2026-07-22, 2026-07-23, 2026-07-24, 2026-07-25, 2026-07-26, 2026-07-31, 2026-08-29, 2026-09-09, 2026-10-01, 2026-11-15, 2026-12-19.
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -9,6 +9,7 @@ import {
     getPipSubtitleBaseline,
     getSubtitleFontSize,
     getSubtitleVerticalPosition,
+    limitVerticalPositionAboveReservedBottom,
     pipSubtitleFontPx
 } from './subtitleappearancehelper';
 
@@ -263,5 +264,40 @@ describe('secondary subtitle separation', () => {
             viewport,
             10
         )).toBe(0);
+    });
+});
+
+describe('keeping subtitles above a reserved bottom band', () => {
+    it('leaves the position alone when nothing is reserved or it is already clear', () => {
+        expect(limitVerticalPositionAboveReservedBottom('-5', '1', 0)).toBe('-5');
+        expect(limitVerticalPositionAboveReservedBottom('-5', '1', undefined)).toBe('-5');
+        // 40% reserved: limit is 100 - 40 - 3.0375 = 56.96%; -12 sits at 45.9%.
+        expect(limitVerticalPositionAboveReservedBottom('-12', '1', 40)).toBe('-12');
+    });
+
+    it('raises the lower edge to half a line above the band', () => {
+        // 20% reserved at the default position (lower edge 88.125%).
+        const limited = limitVerticalPositionAboveReservedBottom('-5', '1', 20);
+        expect(getSubtitleVerticalPosition(limited, '1').percentage)
+            .toBeCloseTo(100 - 20 - 3.0375, 6);
+        // The same position the native-cue anchor uses (centre of a one-line cue).
+        expect(getSubtitleVerticalPosition(limited, '1').centerPercentage)
+            .toBeCloseTo(100 - 20 - 3.0375, 6);
+    });
+
+    it('follows the band for every text size and never rises past the top endpoint', () => {
+        for (const textSize of ['0.5', '1', '2']) {
+            const limited = limitVerticalPositionAboveReservedBottom(-5, textSize, 25);
+            const { percentage } = getSubtitleVerticalPosition(limited, textSize);
+            expect(percentage, `text size ${textSize}`).toBeLessThan(75);
+        }
+        const huge = limitVerticalPositionAboveReservedBottom('-5', '1', 200);
+        expect(getSubtitleVerticalPosition(huge, '1').value).toBe(-20);
+    });
+
+    it('reaches the custom-element window style through the ordinary position setting', () => {
+        const limited = limitVerticalPositionAboveReservedBottom('-5', '1', 20);
+        expect(parseFloat(getWindowStyle({ verticalPosition: limited }, 'top')))
+            .toBeCloseTo(100 - 20 - 3.0375, 6);
     });
 });
