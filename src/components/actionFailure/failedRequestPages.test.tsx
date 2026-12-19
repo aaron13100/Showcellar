@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-12-11, 2026-12-13.
+// SlopTank modification notice: added or changed by SlopTank on 2026-12-11, 2026-12-13, 2026-12-19.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { createMemoryHistory } from 'history';
@@ -8,6 +8,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 
 // First, as in the app's entry point: Dashboard needs it already loaded.
 import 'lib/jellyfin-apiclient';
+import 'components/actionFailure/alertPresenter';
 import { Component as RecordingsPage } from 'apps/dashboard/routes/livetv/recordings';
 import { Component as LogsPage } from 'apps/dashboard/routes/logs';
 import { Component as TranscodingPage } from 'apps/dashboard/routes/playback/transcoding';

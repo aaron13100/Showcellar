@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-08-03, 2026-09-08, 2026-09-09, 2026-09-24, 2026-09-27, 2026-11-15, 2026-11-29.
+// SlopTank modification notice: added or changed by SlopTank on 2026-08-03, 2026-09-08, 2026-09-09, 2026-09-24, 2026-09-27, 2026-11-15, 2026-11-29, 2026-12-19.
 // Import legacy browser polyfills
 import 'lib/legacy';
 
@@ -38,6 +38,7 @@ import './elements/emby-button/emby-button';
 
 // Import auto-running components
 // NOTE: This is an anti-pattern
+import './components/actionFailure/alertPresenter';
 import './components/playback/displayMirrorManager';
 import './components/playback/playerSelectionMenu';
 import './components/themeMediaPlayer';

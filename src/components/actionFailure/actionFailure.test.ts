@@ -1,8 +1,9 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-12-11, 2026-12-13.
+// SlopTank modification notice: added or changed by SlopTank on 2026-12-11, 2026-12-13, 2026-12-19.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import loading from 'components/loading/loading';
 
+import './alertPresenter';
 import { showActionError } from './actionFailure';
 
 const spinnerActive = () => Boolean(document.querySelector('.docspinner.mdlSpinnerActive'));

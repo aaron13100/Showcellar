@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-12-11, 2026-12-13, 2026-12-14.
+// SlopTank modification notice: added or changed by SlopTank on 2026-12-11, 2026-12-13, 2026-12-14, 2026-12-19.
 // Regression (t_261211_083602_029): outside the library views, a failed request
 // left the full-page spinner up forever and told the viewer nothing.
 import { createMemoryHistory } from 'history';
@@ -6,6 +6,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 
 // Before every screen, as the app build does it.
 import 'components/actionFailure/appGlobals';
+import 'components/actionFailure/alertPresenter';
 // Next, as in the app's entry point: Dashboard needs it already loaded.
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 import Networking from 'apps/dashboard/controllers/networking';

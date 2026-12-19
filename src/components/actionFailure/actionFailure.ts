@@ -1,10 +1,37 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-12-11.
-import escapeHtml from 'escape-html';
-
-import alert from 'components/alert';
+// SlopTank modification notice: added or changed by SlopTank on 2026-12-11, 2026-12-19.
 import loading from 'components/loading/loading';
 import globalize from 'lib/globalize';
 import { errorSuffix } from 'scripts/errorSuffix';
+
+/** What a presenter shows: plain text, never markup. */
+export interface ActionErrorMessage {
+    title?: string
+    text: string
+}
+
+/**
+ * Shows an action error until the viewer dismisses it. The dialog that does so
+ * (components/alert) sits in the playback import cycle, so this module cannot
+ * import it without joining that cycle: the app registers it at startup, from
+ * components/actionFailure/alertPresenter.
+ */
+export type ActionErrorPresenter = (message: ActionErrorMessage) => Promise<unknown>;
+
+let presenter: ActionErrorPresenter | undefined;
+
+/**
+ * Registers how action errors are shown.
+ * @param next - The presenter to use from now on.
+ */
+export function setActionErrorPresenter(next: ActionErrorPresenter): void {
+    presenter = next;
+}
+
+// Until the app registers its dialog, the browser's own alert still tells the viewer.
+const nativePresenter: ActionErrorPresenter = ({ title, text }) => {
+    window.alert(title ? `${title}\n\n${text}` : text);
+    return Promise.resolve();
+};
 
 export interface ActionErrorOptions {
     /** Translation key that says what did not happen. */
@@ -26,8 +53,7 @@ export function showActionError(error: unknown, { messageKey = 'MessageActionFai
     console.error('[actionFailure] the request failed', error);
 
     return errorSuffix(error as Response).then(suffix => {
-        // The reason is the server's own text, so it is escaped: the dialog parses markup.
-        alert({ title, text: escapeHtml(globalize.translate(messageKey) + suffix) })
+        (presenter ?? nativePresenter)({ title, text: globalize.translate(messageKey) + suffix })
             .catch(() => console.debug('[actionFailure] message closed without its button'));
     });
 }
