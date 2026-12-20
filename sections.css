@@ -161,9 +161,8 @@
     align-items: flex-start;
 }
 
-.release-state {
-    font-size: .77rem;
-    color: #c2cfc4;
+.release-panel p+p {
+    margin-top: 14px;
 }
 
 .button-light {
