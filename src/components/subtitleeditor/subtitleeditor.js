@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09, 2026-12-11, 2026-12-13.
+// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09, 2026-12-11, 2026-12-13, 2026-12-20.
 import escapeHtml from 'escape-html';
 
 import { AppFeature } from 'constants/appFeature';
@@ -143,6 +143,17 @@ function fillSubtitleList(context, item) {
     elem.innerHTML = html;
 }
 
+function getSubtitleSearchLanguage(languages, preference) {
+    const code = preference?.trim().toLowerCase().split(/[-_]/)[0];
+    if (!code) return undefined;
+
+    return languages.find(language => language.ThreeLetterISOLanguageName && [
+        language.TwoLetterISOLanguageName,
+        language.ThreeLetterISOLanguageName,
+        ...(language.ThreeLetterISOLanguageNames ?? [])
+    ].some(value => value?.toLowerCase() === code))?.ThreeLetterISOLanguageName;
+}
+
 function fillLanguages(context, apiClient, languages) {
     const selectLanguage = context.querySelector('#selectLanguage');
 
@@ -150,21 +161,22 @@ function fillLanguages(context, apiClient, languages) {
         return '<option value="' + l.ThreeLetterISOLanguageName + '">' + l.DisplayName + '</option>';
     });
 
-    const lastLanguage = userSettings.get('subtitleeditor-language');
+    const lastLanguage = getSubtitleSearchLanguage(languages, userSettings.get('subtitleeditor-language'));
     if (lastLanguage) {
         selectLanguage.value = lastLanguage;
-    } else {
-        apiClient.getCurrentUser().then(function (user) {
-            const lang = user.Configuration.SubtitleLanguagePreference;
-
-            if (lang) {
-                selectLanguage.value = lang;
-            }
-        }).catch(function (error) {
-            // Only the preselection is lost; the dialog works without it.
-            console.warn('[subtitleEditor] the preferred subtitle language could not be read', error);
-        });
+        return;
     }
+
+    const initialLanguage = getSubtitleSearchLanguage(languages, globalize.getCurrentLocale()) ?? selectLanguage.value;
+    selectLanguage.value = initialLanguage;
+    apiClient.getCurrentUser().then(user => {
+        const preference = getSubtitleSearchLanguage(languages, user.Configuration?.SubtitleLanguagePreference);
+        if (preference && selectLanguage.value === initialLanguage) {
+            selectLanguage.value = preference;
+        }
+    }).catch(error => {
+        console.warn('[subtitleEditor] the preferred subtitle language could not be read', error);
+    });
 }
 
 function renderSearchResults(context, results) {

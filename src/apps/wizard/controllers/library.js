@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09, 2026-11-03, 2026-11-15.
+// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09, 2026-11-03, 2026-11-15, 2026-12-20.
 import escapeHtml from 'escape-html';
 
 import { getDefaultBackgroundClass } from 'components/cardbuilder/cardBuilderUtils';
@@ -252,9 +252,6 @@ function getLink(text, url) {
 
 function getCollectionTypeOptions() {
     return [{
-        name: '',
-        value: ''
-    }, {
         name: globalize.translate('Movies'),
         value: 'movies',
         message: getLink('MovieLibraryHelp', 'https://jellyfin.org/docs/general/server/media/movies')

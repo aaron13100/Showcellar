@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-12-11.
+// SlopTank modification notice: added or changed by SlopTank on 2026-12-11, 2026-12-20.
 /**
  * Module for itemidentifier media item.
  * @module components/itemidentifier/itemidentifier
@@ -304,19 +304,7 @@ function showIdentificationForm(page, item) {
             html += '</div>';
         }
 
-        page.querySelector('#txtLookupName').value = '';
-
-        if (item.Type === 'Person' || item.Type === 'BoxSet') {
-            page.querySelector('.fldLookupYear').classList.add('hide');
-            page.querySelector('#txtLookupYear').value = '';
-        } else {
-            page.querySelector('.fldLookupYear').classList.remove('hide');
-            page.querySelector('#txtLookupYear').value = '';
-        }
-
         page.querySelector('.identifyProviderIds').innerHTML = html;
-
-        page.querySelector('.formDialogHeaderTitle').innerHTML = globalize.translate('Identify');
     }).catch(showOpenError);
 }
 
@@ -348,6 +336,8 @@ function showEditor(itemId) {
         html += globalize.translateHtml(template, 'core');
 
         dlg.innerHTML = html;
+        dlg.querySelector('#txtLookupName').value = item.Name || '';
+        dlg.querySelector('.fldLookupYear').classList.toggle('hide', item.Type === 'Person' || item.Type === 'BoxSet');
 
         // Has to be assigned a z-index after the call to .open()
         dlg.addEventListener('close', onDialogClosed);

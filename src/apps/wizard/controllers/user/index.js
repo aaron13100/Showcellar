@@ -1,10 +1,11 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-12-11.
+// SlopTank modification notice: added or changed by SlopTank on 2026-12-11, 2026-12-20.
 import { showActionError } from 'components/actionFailure/actionFailure';
 import loading from 'components/loading/loading';
 import { loadView } from 'components/viewLoad/viewLoad';
 import toast from 'components/toast/toast';
 import globalize from 'lib/globalize';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
+import { saveStartupAdministrator } from 'apps/wizard/startupApi';
 import Dashboard from 'utils/dashboard';
 
 import 'styles/dashboard.scss';
@@ -27,18 +28,14 @@ function onUpdateUserComplete(result) {
 function submit(form) {
     loading.show();
     const apiClient = ServerConnections.currentApiClient();
-    apiClient
-        .ajax({
-            type: 'POST',
-            data: JSON.stringify({
-                Name: form.querySelector('#txtUsername').value.trim(),
-                Password: form.querySelector('#txtManualPassword').value
-            }),
-            url: apiClient.getUrl('Startup/User'),
-            contentType: 'application/json'
-        })
+    // The account goes through the wizard adapter so the finish step can sign this person in.
+    saveStartupAdministrator(apiClient, {
+        Name: form.querySelector('#txtUsername').value.trim(),
+        Password: form.querySelector('#txtManualPassword').value
+    })
         .then(onUpdateUserComplete)
-        .catch(showActionError);
+        // The adapter wraps the HTTP failure; the action error reads the status from the response itself.
+        .catch(error => showActionError(error.cause ?? error));
 }
 
 function onSubmit(e) {

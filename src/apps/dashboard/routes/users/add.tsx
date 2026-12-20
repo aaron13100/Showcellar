@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-08-03, 2026-09-09, 2026-12-11.
+// SlopTank modification notice: added or changed by SlopTank on 2026-08-03, 2026-09-09, 2026-12-11, 2026-12-20.
 import type { BaseItemDto, CreateUserByName } from '@jellyfin/sdk/lib/generated-client';
 import React, { useCallback, useEffect, useState, useRef } from 'react';
 
@@ -59,7 +59,9 @@ const UserNew = () => {
         const folderAccess = page.querySelector('.folderAccess') as HTMLDivElement;
         folderAccess.dispatchEvent(new CustomEvent('create'));
 
-        (page.querySelector('.chkEnableAllFolders') as HTMLInputElement).checked = false;
+        const allFolders = page.querySelector('.chkEnableAllFolders') as HTMLInputElement;
+        allFolders.defaultChecked = true;
+        page.querySelector('.folderAccessListContainer')?.classList.toggle('hide', allFolders.checked);
     }, []);
 
     const loadChannels = useCallback((result: BaseItemDto[]) => {

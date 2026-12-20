@@ -1,10 +1,8 @@
+// SlopTank modification notice: added or changed by SlopTank on 2026-12-20.
 import globalize from 'lib/globalize';
 
 const getCollectionTypeOptions = () => {
     return [{
-        name: '',
-        value: ''
-    }, {
         name: globalize.translate('Movies'),
         value: 'movies'
     }, {

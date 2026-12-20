@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-11-03, 2026-11-15.
+// SlopTank modification notice: added or changed by SlopTank on 2026-11-03, 2026-11-15, 2026-12-20.
 /**
  * Adapter for the server startup wizard endpoints.
  * @module apps/wizard/startupApi
@@ -63,18 +63,24 @@ export async function loadStartupWizardData(apiClient) {
 }
 
 /**
- * Saves the administrator account and initial server preferences.
- * The account is saved first because the server uses one existing first-user
- * record; if the preferences request fails, retrying both updates is safe.
+ * The administrator account the server accepted during this page load, kept so the wizard can sign
+ * that person in when it finishes. It lives only in this variable: it is never written to storage,
+ * is dropped by the first sign-in attempt, and a page reload loses it.
+ * @type {{Name: string, Password: string} | null}
+ */
+let savedAdministrator = null;
+
+/**
+ * Saves the administrator account typed into the wizard.
  * @param {object} apiClient - The connected Jellyfin API client.
- * @param {{configuration: object, user: {Name: string, Password: string}}} data - Values entered in the first wizard step.
+ * @param {{Name: string, Password: string}} user - The account to create.
  * @returns {Promise<void>}
  */
-export async function saveStartupWizardData(apiClient, data) {
+export async function saveStartupAdministrator(apiClient, user) {
     try {
         await apiClient.ajax({
             type: 'POST',
-            data: JSON.stringify(data.user),
+            data: JSON.stringify(user),
             url: apiClient.getUrl('Startup/User'),
             contentType: 'application/json'
         });
@@ -86,6 +92,20 @@ export async function saveStartupWizardData(apiClient, data) {
             cause
         );
     }
+
+    savedAdministrator = { Name: user.Name, Password: user.Password };
+}
+
+/**
+ * Saves the administrator account and initial server preferences.
+ * The account is saved first because the server uses one existing first-user
+ * record; if the preferences request fails, retrying both updates is safe.
+ * @param {object} apiClient - The connected Jellyfin API client.
+ * @param {{configuration: object, user: {Name: string, Password: string}}} data - Values entered in the first wizard step.
+ * @returns {Promise<void>}
+ */
+export async function saveStartupWizardData(apiClient, data) {
+    await saveStartupAdministrator(apiClient, data.user);
 
     try {
         await apiClient.ajax({
@@ -107,7 +127,7 @@ export async function saveStartupWizardData(apiClient, data) {
 /**
  * Marks the startup wizard complete. The server persists this flag; the
  * normal initial library scan is started by library additions with refresh
- * enabled.
+ * enabled. Sign in with the account saved during this wizard before reloading.
  * @param {object} apiClient - The connected Jellyfin API client.
  * @returns {Promise<void>}
  */
@@ -124,6 +144,17 @@ export async function completeStartupWizard(apiClient) {
             'Try again after checking the server connection.',
             cause
         );
+    }
+
+    const administrator = savedAdministrator;
+    savedAdministrator = null;
+    if (administrator) {
+        try {
+            await apiClient.authenticateUserByName(administrator.Name, administrator.Password);
+        } catch (error) {
+            // Setup succeeded. The reload can still show the ordinary sign-in form.
+            console.warn('[Wizard] automatic sign-in failed', error);
+        }
     }
 }
 

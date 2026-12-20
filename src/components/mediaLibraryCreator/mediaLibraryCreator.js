@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09.
+// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09, 2026-12-20.
 
 /**
  * Module for media library creator.
@@ -79,18 +79,33 @@ function onAddLibrary(e) {
 }
 
 function getCollectionTypeOptionsHtml(collectionTypeOptions) {
-    return collectionTypeOptions.map(i => {
+    // The first option of a required list is its prompt: it says what to do while nothing is chosen,
+    // and the browser treats the list as unanswered until another option is picked.
+    const prompt = `<option value="">${escapeHtml(globalize.translate('ChooseContentType'))}</option>`;
+
+    return prompt + collectionTypeOptions.map(i => {
         return `<option value="${i.value}">${i.name}</option>`;
     }).join('');
+}
+
+/**
+ * Makes the browser's own "not filled in" message for the content type say what is missing, so saving
+ * without a choice is blocked with a plain instruction instead of a generic one.
+ * @param {HTMLSelectElement} select - The content type list.
+ */
+function explainMissingContentType(select) {
+    select.setCustomValidity(select.value ? '' : globalize.translate('LibraryContentTypeRequired'));
 }
 
 function initEditor(page, collectionTypeOptions) {
     const selectCollectionType = page.querySelector('#selectCollectionType');
     selectCollectionType.innerHTML = getCollectionTypeOptionsHtml(collectionTypeOptions);
     selectCollectionType.value = '';
+    explainMissingContentType(selectCollectionType);
     selectCollectionType.addEventListener('change', function () {
         const value = this.value;
         const dlg = dom.parentWithClass(this, 'dialog');
+        explainMissingContentType(this);
         libraryoptionseditor.setContentType(dlg.querySelector('.libraryOptions'), value);
 
         if (value) {
@@ -99,7 +114,8 @@ function initEditor(page, collectionTypeOptions) {
             dlg.querySelector('.libraryOptions').classList.add('hide');
         }
 
-        if (value != 'mixed') {
+        // The prompt is not a name for the library: only a real type names it.
+        if (value && value != 'mixed') {
             const index = this.selectedIndex;
 
             if (index != -1) {
