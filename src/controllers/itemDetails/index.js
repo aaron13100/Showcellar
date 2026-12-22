@@ -727,6 +727,7 @@ function renderLinks(page, item) {
     function addWebsiteLink({ url, label }) {
         let parsedUrl;
         try {
+            // eslint-disable-next-line compat/compat -- Babel injects the core-js URL polyfill for legacy browsers.
             parsedUrl = new URL(url);
         } catch (error) {
             console.error('[renderLinks] Failed to parse website URL', error.name);
