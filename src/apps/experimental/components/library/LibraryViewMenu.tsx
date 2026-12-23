@@ -1,4 +1,4 @@
-
+// SlopTank modification notice: added or changed by SlopTank on 2026-12-23.
 import ArrowDropDown from '@mui/icons-material/ArrowDropDown';
 import Button from '@mui/material/Button/Button';
 import Menu from '@mui/material/Menu/Menu';
@@ -6,7 +6,7 @@ import MenuItem from '@mui/material/MenuItem/MenuItem';
 import React, { FC, useCallback, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 
-import { LibraryRoutes } from 'apps/experimental/features/libraries/constants/libraryRoutes';
+import { findLibraryRoute } from 'apps/experimental/features/libraries/utils/path';
 import useCurrentTab from 'hooks/useCurrentTab';
 import globalize from 'lib/globalize';
 
@@ -28,7 +28,7 @@ const LibraryViewMenu: FC = () => {
         setMenuAnchorEl(null);
     }, []);
 
-    const currentRoute = LibraryRoutes.find(({ path }) => path === location.pathname);
+    const currentRoute = findLibraryRoute(location.pathname);
     const currentTab = currentRoute?.views.find(({ index }) => index === activeTab);
 
     if (!currentTab) return null;
