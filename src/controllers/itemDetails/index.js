@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-07-18, 2026-07-24, 2026-07-31, 2026-08-03, 2026-08-11, 2026-09-08, 2026-09-09, 2026-09-27, 2026-11-15, 2026-11-29, 2026-12-04, 2026-12-11, 2026-12-22.
+// SlopTank modification notice: added or changed by SlopTank on 2026-07-18, 2026-07-24, 2026-07-31, 2026-08-03, 2026-08-11, 2026-09-08, 2026-09-09, 2026-09-27, 2026-11-15, 2026-11-29, 2026-12-04, 2026-12-11, 2026-12-22, 2026-12-23.
 import { BaseItemKind } from '@jellyfin/sdk/lib/generated-client/models/base-item-kind';
 import { PersonKind } from '@jellyfin/sdk/lib/generated-client/models/person-kind';
 import { getLibraryApi } from '@jellyfin/sdk/lib/utils/api/library-api';
@@ -52,6 +52,7 @@ import 'elements/emby-select/emby-select';
 import 'styles/scrollstyles.scss';
 import { loadDynamicModule } from 'utils/dynamicImport';
 import { splitVersions } from './splitVersions';
+import { getEpisodeRowsHtml, renderAddonSeriesEpisodes } from './episodeList';
 
 /** Item types that use a list view for their children. */
 const LIST_VIEW_TYPES = [
@@ -1153,18 +1154,6 @@ function renderLyricsContainer(view, item, apiClient) {
     }
 }
 
-function getEpisodeRowsHtml(items) {
-    return listView.getListViewHtml({
-        items,
-        surface: 'episodeRow',
-        enableOverview: true,
-        imageSize: 'large',
-        enableSideMediaInfo: false,
-        highlight: false,
-        includeParentInfoInTitle: false
-    });
-}
-
 function renderMoreFromSeason(view, item, apiClient) {
     const section = view.querySelector('.moreFromSeasonSection');
     if (!section) {
@@ -1310,6 +1299,7 @@ function renderTags(page, item) {
 function renderChildren(page, item) {
     const childrenCollapsible = page.querySelector(LIST_VIEW_TYPES.includes(item.Type) ? '#listChildrenCollapsible' : '#childrenCollapsible');
     const childrenItemsContainer = childrenCollapsible.querySelector('.itemsContainer');
+    if (renderAddonSeriesEpisodes(item, childrenItemsContainer)) return;
 
     let fields = 'ItemCounts,PrimaryImageAspectRatio,CanDelete,MediaSourceCount';
     const query = {

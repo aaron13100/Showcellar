@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-08-27, 2026-09-09, 2026-10-06, 2026-11-15.
+// SlopTank modification notice: added or changed by SlopTank on 2026-08-27, 2026-09-09, 2026-10-06, 2026-11-15, 2026-12-23.
 import layoutManager from 'components/layoutManager';
 import { getUserViewsQuery } from 'hooks/useUserViews';
 import globalize from 'lib/globalize';
@@ -24,8 +24,9 @@ import 'elements/emby-button/emby-button';
 import './homesections.scss';
 
 export function getDefaultSection(index) {
-    if (index < 0 || index > DEFAULT_SECTIONS.length) return '';
-    return DEFAULT_SECTIONS[index];
+    const defaults = window.SlopTankAddon?.defaultHomeSections || DEFAULT_SECTIONS;
+    if (index < 0 || index > defaults.length) return '';
+    return defaults[index];
 }
 
 function getAllSectionsToShow(userSettings, sectionCount) {
@@ -33,7 +34,8 @@ function getAllSectionsToShow(userSettings, sectionCount) {
     for (let i = 0, length = sectionCount; i < length; i++) {
         let section = userSettings.get('homesection' + i) || getDefaultSection(i);
         if (section === 'folders') {
-            section = getDefaultSection(0);
+            // A saved legacy value meaning the library tiles, whatever the default order is.
+            section = DEFAULT_SECTIONS[0];
         }
 
         sections.push(section);
@@ -72,6 +74,7 @@ export function loadSections(elem, apiClient, user, userSettings) {
 
                 elem.innerHTML = html;
                 elem.classList.add('homeSectionsContainer');
+                window.SlopTankAddon?.homeHeader?.({ apiClient, container: elem, globalize });
 
                 const promises = [];
                 const sections = getAllSectionsToShow(userSettings, userSectionCount);
