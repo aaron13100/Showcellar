@@ -1,3 +1,4 @@
+// SlopTank modification notice: added or changed by SlopTank on 2026-12-23.
 import escapeHTML from 'escape-html';
 import React, { type FC } from 'react';
 
@@ -63,7 +64,7 @@ const CheckBoxElement: FC<CheckBoxElementProps> = ({
     itemName,
     title
 }) => {
-    const appName = itemAppName ? `- ${itemAppName}` : '';
+    const appName = itemAppName ? `- ${escapeHTML(itemAppName)}` : '';
     const renderContent = itemName ?
         `<span>${escapeHTML(itemName || '')} ${appName}</span>` :
         `<span>${globalize.translate(title)}</span>`;
@@ -79,7 +80,7 @@ const CheckBoxElement: FC<CheckBoxElementProps> = ({
                 id: elementId ? `id='${elementId}'` : '',
                 dataFilter: dataFilter ? `data-filter='${dataFilter}'` : '',
                 dataItemType: itemType ? `data-itemtype='${itemType}'` : '',
-                dataId: itemId ? `data-id='${itemId}'` : '',
+                dataId: itemId ? `data-id='${escapeHTML(itemId)}'` : '',
                 checkedAttribute: itemCheckedAttribute || '',
                 renderContent: renderContent
             })}

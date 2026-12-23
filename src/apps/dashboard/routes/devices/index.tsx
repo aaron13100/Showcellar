@@ -1,3 +1,4 @@
+// SlopTank modification notice: added or changed by SlopTank on 2026-12-23.
 import type { DeviceInfoDto } from '@jellyfin/sdk/lib/generated-client/models/device-info-dto';
 import Delete from '@mui/icons-material/Delete';
 import Edit from '@mui/icons-material/Edit';
@@ -86,7 +87,8 @@ export const Component = () => {
         if (devices) {
             Promise
                 .all(devices.map(item => {
-                    if (api && item.Id && api.deviceInfo.id === item.Id) {
+                    const isCurrentDevice = api && item.Id && api.deviceInfo.id === item.Id;
+                    if (item.Id && !isCurrentDevice) {
                         return deleteDevice.mutateAsync({ id: item.Id });
                     }
                     return Promise.resolve();
@@ -198,7 +200,7 @@ export const Component = () => {
             }
         },
         renderRowActions: ({ row, table }) => {
-            const isDeletable = api && row.original.Id && api.deviceInfo.id === row.original.Id;
+            const isCurrentDevice = api && row.original.Id && api.deviceInfo.id === row.original.Id;
             return (
                 <Box
                     sx={{
@@ -218,7 +220,7 @@ export const Component = () => {
                         </IconButton>
                     </Tooltip>
                     {/* Don't include Tooltip when disabled */}
-                    {isDeletable ? (
+                    {isCurrentDevice ? (
                         <IconButton
                             color='error'
                             disabled
