@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-03-12, 2026-07-19, 2026-07-23, 2026-07-24, 2026-07-25, 2026-09-08, 2026-09-09, 2026-09-15, 2026-09-24, 2026-11-15, 2026-12-04, 2026-12-13.
+// SlopTank modification notice: added or changed by SlopTank on 2026-03-12, 2026-07-19, 2026-07-23, 2026-07-24, 2026-07-25, 2026-09-08, 2026-09-09, 2026-09-15, 2026-09-24, 2026-11-15, 2026-12-04, 2026-12-13, 2026-12-23.
 /**
  * PlaybackManager: the app-wide playback facade and composition root.
  *
@@ -282,7 +282,6 @@ export class PlaybackManager {
             });
         }
 
-        bindMediaSegmentManager(self);
         this._skipSegment = bindSkipSegment(self);
     }
 

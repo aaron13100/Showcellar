@@ -1,3 +1,4 @@
+// SlopTank modification notice: added or changed by SlopTank on 2026-12-23.
 function isTv(userAgent) {
     // This is going to be really difficult to get right
 
@@ -7,10 +8,6 @@ function isTv(userAgent) {
     }
 
     if (userAgent.includes('tv')) {
-        return true;
-    }
-
-    if (userAgent.includes('samsungbrowser')) {
         return true;
     }
 
