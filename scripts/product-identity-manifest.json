@@ -90,7 +90,7 @@
       ],
       "must_pass": [
         {"path": "Jellyfin.Server/Extensions/ApiServiceCollectionExtensions.cs", "line": "        /// Extension method for adding the Jellyfin API to the service collection."},
-        {"path": "Jellyfin.Server/Jellyfin.Server.csproj", "line": "    <ProjectReference Include=\"../Jellyfin.Api/Jellyfin.Api.csproj\" />"}
+        {"path": "Jellyfin.Server/SlopTank.Server.csproj", "line": "    <ProjectReference Include=\"../Jellyfin.Api/Jellyfin.Api.csproj\" />"}
       ]
     },
     {
@@ -146,7 +146,7 @@
       "must_pass": [
         "MediaBrowser.Providers/Plugins/Tmdb/jellyfin-plugin-tmdb.svg",
         "src/assets/favicons/sloptank-favicon.ico",
-        "Jellyfin.Server/Jellyfin.Server.ico"
+        "Jellyfin.Server/SlopTank.Server.ico"
       ]
     }
   ],
@@ -154,7 +154,7 @@
     {
       "id": "PI-200",
       "title": "Upstream Jellyfin.Server.ico (trademarked fin application icon)",
-      "reason": "The upstream application icon is the trademarked fin mark itself. The filename Jellyfin.Server.ico stays (it tracks the class C project name); the bytes must stay replaced. Matched by hash so an upstream merge cannot smuggle it back under any path.",
+      "reason": "The upstream application icon is the trademarked fin mark itself. The SlopTank application icon must remain free of the upstream mark. Matched by hash so an upstream merge cannot smuggle it back under any path.",
       "sha256": "173ccdccb7daa2e8bb908427e4c70ed0b2058eb07d9a813def4381c40ab25267"
     },
     {
