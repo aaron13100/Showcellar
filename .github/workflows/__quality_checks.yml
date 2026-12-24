@@ -1,4 +1,4 @@
-# SlopTank modification notice: added or changed by SlopTank on 2026-07-23, 2026-07-24, 2026-09-09.
+# SlopTank modification notice: added or changed by SlopTank on 2026-07-23, 2026-07-24, 2026-09-09, 2026-12-24.
 name: Public quality checks 👌🧪
 
 on:
@@ -63,10 +63,10 @@ jobs:
           show-progress: false
           persist-credentials: false
 
-      - name: Checkout pinned SlopTank server ⬇️
+      - name: Checkout pinned Showcellar server ⬇️
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
-          repository: aaron13100/SlopTank-server
+          repository: aaron13100/Showcellar-server
           ref: dd0b273b2604af0016bd0e135a5276f2d56d39dd
           path: server
           show-progress: false
@@ -90,7 +90,7 @@ jobs:
       - name: Build production web client 🏗️
         run: npm run build:production
 
-      - name: Build SlopTank server 🏗️
+      - name: Build Showcellar server 🏗️
         run: |
           dotnet restore server/Jellyfin.Server/Jellyfin.Server.csproj
           dotnet build server/Jellyfin.Server/Jellyfin.Server.csproj --configuration Release --no-restore
@@ -161,7 +161,7 @@ jobs:
             -c:a aac -b:a 96k -movflags +faststart -shortest \
             "$tv_dir/ci-e2e-show S01E02.mp4"
 
-      - name: Start real SlopTank server 🚀
+      - name: Start real Showcellar server 🚀
         shell: bash
         run: |
           set -euo pipefail

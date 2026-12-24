@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-07-19, 2026-07-23, 2026-08-03, 2026-09-08, 2026-09-09, 2026-12-13.
+// SlopTank modification notice: added or changed by SlopTank on 2026-07-19, 2026-07-23, 2026-08-03, 2026-09-08, 2026-09-09, 2026-12-13, 2026-12-24.
 import escapeHtml from 'escape-html';
 import Headroom from 'headroom.js';
 // NOTE: Used for jsdoc
@@ -705,7 +705,7 @@ let navDrawerInstance;
 let mainDrawerButton;
 let headerHomeButton;
 let currentDrawerType;
-let documentTitle = 'SlopTank';
+let documentTitle = 'Showcellar';
 let pageTitleElement;
 let headerBackButton;
 let headerUserButton;

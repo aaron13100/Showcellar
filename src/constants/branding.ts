@@ -1,8 +1,8 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-07-21, 2026-09-09.
+// SlopTank modification notice: added or changed by SlopTank on 2026-07-21, 2026-09-09, 2026-12-24.
 export const SPLASHSCREEN_URL = '/Branding/Splashscreen';
 
 /**
- * The SlopTank project's own source repository.
+ * The Showcellar project's own source repository.
  *
  * Every in-product "contribute to this project" affordance must point here. Keeping it in one
  * place is what stops a future upstream merge from quietly restoring one call site to Jellyfin's
@@ -12,4 +12,4 @@ export const SPLASHSCREEN_URL = '/Branding/Splashscreen';
  * talking to (help docs, "you need a newer server"). Those genuinely point at Jellyfin and are
  * correct as they are.
  */
-export const PROJECT_REPO_URL = 'https://github.com/aaron13100/SlopTank';
+export const PROJECT_REPO_URL = 'https://github.com/aaron13100/Showcellar';

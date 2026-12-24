@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-08-01, 2026-09-07, 2026-09-08, 2026-09-09, 2026-09-27, 2026-11-15.
+// SlopTank modification notice: added or changed by SlopTank on 2026-08-01, 2026-09-07, 2026-09-08, 2026-09-09, 2026-09-27, 2026-11-15, 2026-12-24.
 'use strict';
 
 // GPLv2 Sections 1 and 3 require the license text and per-component notices
@@ -243,7 +243,7 @@ class ThirdPartyNoticesPlugin {
         entries.sort((a, b) => a.name.localeCompare(b.name));
 
         const header = [
-            'SlopTank web client - Third-Party Notices',
+            'Showcellar web client - Third-Party Notices',
             '',
             'This distribution bundles the packages listed below, each under its',
             'own license. Every entry lists the package name, version, its',

@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-07-18, 2026-07-19, 2026-09-07, 2026-09-09.
+// SlopTank modification notice: added or changed by SlopTank on 2026-07-18, 2026-07-19, 2026-09-07, 2026-09-09, 2026-12-24.
 import { CollectionType } from '@jellyfin/sdk/lib/generated-client/models/collection-type';
 import { BaseItemKind } from '@jellyfin/sdk/lib/generated-client/models/base-item-kind';
 import type { DeviceInfo } from '@jellyfin/sdk/lib/generated-client/models/device-info';
@@ -73,7 +73,8 @@ export function getDeviceIcon(info: DeviceInfo | SessionInfo) {
             return BASE_DEVICE_IMAGE_URL + 'television.svg';
         case 'Finamp':
             return BASE_DEVICE_IMAGE_URL + 'audio-player.svg';
-        case 'SlopTank':
+        case 'Showcellar':
+        case 'SlopTank': // devices that signed in before the December 2026 rename
             return getWebDeviceIcon((info as DeviceInfo).Name || (info as SessionInfo).DeviceName);
         default:
             return BASE_DEVICE_IMAGE_URL + 'device.svg';

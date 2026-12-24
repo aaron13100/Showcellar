@@ -1,7 +1,7 @@
-# SlopTank modification notice: added or changed by SlopTank on 2026-09-09, 2026-12-02, 2026-12-04, 2026-12-13.
+# SlopTank modification notice: added or changed by SlopTank on 2026-09-09, 2026-12-02, 2026-12-04, 2026-12-13, 2026-12-24.
 # Scope: exact same-directory paths only.
 # Columns: path<TAB>change-dates<TAB>git-mode<TAB>sha256
 config.json	2026-07-22,2026-07-31	100644	a081960f694a3766b6cf50671d85b7feda53b2d87d4c9d9cc5058b19183914ae
-manifest.json	2026-07-18,2026-07-19,2026-07-21,2026-07-22,2026-08-03	100644	d9910d38cd7a2a6689a01202db4e299afe571ae5147a205006c2f931c6b4bd68
+manifest.json	2026-07-18,2026-07-19,2026-07-21,2026-07-22,2026-08-03,2026-12-24	100644	a2ba1f737821373f68ede0c8d91c748bc9d5d85caada0c954426bc4ab79a1f32
 modularity.ignore.json	2026-07-23,2026-11-29,2026-12-04,2026-12-13	100644	b36cd8f7116b80343ab8ef695bc71503e59952773dbdc60b540d2b3839772f27
 modularity.test.js.pending-owner-setup	2026-07-23	100644	385ea0affedac8c75b668ec3b70a8ce8dc144a85b7d2d31e65537fcbcc1dae74

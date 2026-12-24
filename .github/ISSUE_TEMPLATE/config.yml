@@ -1,6 +1,6 @@
-# SlopTank modification notice: added or changed by SlopTank on 2026-07-21, 2026-09-09.
+# SlopTank modification notice: added or changed by SlopTank on 2026-07-21, 2026-09-09, 2026-12-24.
 blank_issues_enabled: true
 contact_links:
   - name: Help Or Question
-    url: https://github.com/aaron13100/SlopTank/blob/master/.github/SUPPORT.md
-    about: Read how SlopTank support works before opening an issue.
+    url: https://github.com/aaron13100/Showcellar/blob/master/.github/SUPPORT.md
+    about: Read how Showcellar support works before opening an issue.

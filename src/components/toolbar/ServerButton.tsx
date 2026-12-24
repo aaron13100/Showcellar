@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-07-19, 2026-07-22, 2026-09-09.
+// SlopTank modification notice: added or changed by SlopTank on 2026-07-19, 2026-07-22, 2026-09-09, 2026-12-24.
 import icon from 'assets/img/branding/sloptank-mark.svg';
 import Button from '@mui/material/Button/Button';
 import React, { FC } from 'react';
@@ -31,7 +31,7 @@ const ServerButton: FC = () => {
             component={Link}
             to='/'
         >
-            {isPending ? '' : (systemInfo?.ServerName || 'SlopTank')}
+            {isPending ? '' : (systemInfo?.ServerName || 'Showcellar')}
         </Button>
     );
 };

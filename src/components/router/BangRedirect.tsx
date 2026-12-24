@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-07-19, 2026-09-09.
+// SlopTank modification notice: added or changed by SlopTank on 2026-07-19, 2026-09-09, 2026-12-24.
 import React, { useMemo } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 
@@ -22,7 +22,7 @@ const BangRedirect = () => {
 
     if (!to) return null;
 
-    console.warn('[BangRedirect] You are using a deprecated URL format. This will stop working in a future SlopTank update.');
+    console.warn('[BangRedirect] You are using a deprecated URL format. This will stop working in a future Showcellar update.');
 
     return (
         <Navigate

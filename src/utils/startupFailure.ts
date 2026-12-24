@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-11-29.
+// SlopTank modification notice: added or changed by SlopTank on 2026-11-29, 2026-12-24.
 /** Present startup failures even if React is unavailable. */
 
 import { getClientLogApi } from '@jellyfin/sdk/lib/utils/api/client-log-api';
@@ -25,7 +25,7 @@ export function formatStartupFailure(step: string, error: unknown): string {
         .replace(/([?&](?:api_?key|access_?token|token)=)[^\s&#)]+/gi, '$1[redacted]')
         .replace(/(Token\s*=\s*")[^"]+/gi, '$1[redacted]')
         .slice(0, 400);
-    return `SlopTank could not start: ${error instanceof StartupError ? error.step : step} failed (${safeDetail})`;
+    return `Showcellar could not start: ${error instanceof StartupError ? error.step : step} failed (${safeDetail})`;
 }
 
 /** Claim one automatic reload of this compiled build per browser tab. */

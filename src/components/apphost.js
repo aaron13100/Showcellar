@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-07-18, 2026-07-19, 2026-09-08, 2026-09-09.
+// SlopTank modification notice: added or changed by SlopTank on 2026-07-18, 2026-07-19, 2026-09-08, 2026-09-09, 2026-12-24.
 import appSettings from '../scripts/settings/appSettings';
 import browser from '../scripts/browser';
 import Events from '../utils/events.ts';
@@ -10,7 +10,7 @@ import { AppFeature } from 'constants/appFeature';
 import { LayoutMode } from 'constants/layoutMode';
 import { loadDynamicModule } from 'utils/dynamicImport';
 
-const appName = 'SlopTank';
+const appName = 'Showcellar';
 
 const BrowserName = {
     tizen: 'Samsung Smart TV',
