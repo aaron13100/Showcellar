@@ -1,5 +1,5 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-07-18, 2026-07-19, 2026-07-24, 2026-07-31, 2026-08-01, 2026-08-09, 2026-08-12, 2026-09-02, 2026-09-09, 2026-09-14, 2026-09-15, 2026-09-29, 2026-10-01, 2026-11-04, 2026-11-15.
-import { test as base, expect, type Locator, type Page } from '@playwright/test';
+// SlopTank modification notice: added or changed by SlopTank on 2026-07-18, 2026-07-19, 2026-07-24, 2026-07-31, 2026-08-01, 2026-08-09, 2026-08-12, 2026-09-02, 2026-09-09, 2026-09-14, 2026-09-15, 2026-09-29, 2026-10-01, 2026-11-04, 2026-11-15, 2026-12-24.
+import { test as base, expect, type JSHandle, type Locator, type Page } from '@playwright/test';
 
 import permalinkGrammar from '../src/components/router/permalink-grammar-v1.json';
 
@@ -82,17 +82,45 @@ export function requireEpisodeItemId(): string {
     return requireEnv('E2E_EPISODE_ITEM_ID');
 }
 
+/** The part of the app's own API client the item search below calls. */
+interface ItemSearchWindow {
+    ApiClient: {
+        getCurrentUserId: () => string;
+        getItems: (userId: string, options: object) => Promise<{ Items?: { Id?: string }[] }>;
+    };
+}
+
 /**
- * Read the fixture id for a real, eligible library item that carries no
- * external provider id (docs/internal/permalink-url-design.md section 3.6):
- * the case the `sk-` fallback identity exists for. Used by permalink specs to
- * mint and resolve a real `sk-` alias end to end, rather than only through a
- * mocked transport.
+ * Find a real library item that carries no IMDb, TMDB or TVDB id
+ * (docs/internal/permalink-url-design.md section 3.6): the case the `sk-`
+ * fallback identity exists for. The library is asked on every run because
+ * identification can give any particular item an id at any time.
  *
- * @returns The configured library item id.
+ * @param page - A signed-in page, so the search sees what the test user sees.
+ * @returns The id of an item that qualifies now.
  */
-export function requireNoProviderItemId(): string {
-    return requireEnv('E2E_NO_PROVIDER_ITEM_ID');
+export async function findNoProviderItemId(page: Page): Promise<string> {
+    const itemId = await page.evaluate(async () => {
+        const api = (window as unknown as ItemSearchWindow).ApiClient;
+        const result = await api.getItems(api.getCurrentUserId(), {
+            Recursive: true,
+            IncludeItemTypes: 'Movie,Series,Season,Episode,MusicVideo',
+            ExcludeLocationTypes: 'Virtual',
+            HasImdbId: false,
+            HasTmdbId: false,
+            HasTvdbId: false,
+            SortBy: 'SortName',
+            Limit: 1
+        });
+        return result.Items?.[0]?.Id;
+    });
+    if (!itemId) {
+        throw new Error( // allow-raw-error: test setup fast-fail, not user-facing production code
+            'No movie, show, season, episode or music video visible to the test user lacks an '
+            + 'IMDb, TMDB and TVDB id, so the sk- link case has nothing real to run on.'
+        );
+    }
+    return itemId;
 }
 
 /**
@@ -200,9 +228,9 @@ interface DeliveredPresses {
  * @returns A page-side handle counting delivered presses.
  */
 async function countDeliveredPresses(
-    page: import('@playwright/test').Page,
+    page: Page,
     selector: string
-): Promise<import('@playwright/test').JSHandle<DeliveredPresses>> {
+): Promise<JSHandle<DeliveredPresses>> {
     return page.evaluateHandle((controlSelector) => {
         const record: DeliveredPresses = { presses: 0, stop: () => { /* replaced below */ } };
         const onClick = (event: Event) => {
@@ -229,7 +257,7 @@ async function countDeliveredPresses(
  * @returns Whether at least one press reached the control.
  */
 async function pressWasDelivered(
-    delivered: import('@playwright/test').JSHandle<DeliveredPresses>
+    delivered: JSHandle<DeliveredPresses>
 ): Promise<boolean> {
     try {
         return await delivered.evaluate(record => record.presses > 0);

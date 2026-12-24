@@ -1,5 +1,5 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-07-24, 2026-07-31, 2026-08-01, 2026-08-03, 2026-09-09, 2026-09-28, 2026-11-04, 2026-11-15.
-import { expect, login, requireEpisodeItemId, requireNoProviderItemId, submitManualLogin, test } from './fixtures';
+// SlopTank modification notice: added or changed by SlopTank on 2026-07-24, 2026-07-31, 2026-08-01, 2026-08-03, 2026-09-09, 2026-09-28, 2026-11-04, 2026-11-15, 2026-12-24.
+import { expect, findNoProviderItemId, login, requireEpisodeItemId, submitManualLogin, test } from './fixtures';
 import { loadScaledMs } from './load-scaled-bounds';
 
 test.setTimeout(loadScaledMs(600_000));
@@ -461,9 +461,9 @@ test.describe('share and copy links (design section 5): ensure runs before any U
     });
 
     test('a real item with no provider id mints and resolves an sk- alias through Copy Link', async ({ page, context, config }) => {
-        const noProviderItemId = requireNoProviderItemId();
         await login(page, config.username, config.password);
         await context.grantPermissions([ 'clipboard-read', 'clipboard-write' ]);
+        const noProviderItemId = await findNoProviderItemId(page);
 
         const copiedUrl = await copyFromItemMenu(page, 'copy-link', noProviderItemId, config.serverId);
 
