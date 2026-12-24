@@ -1,24 +1,24 @@
-<h1 align="center">SlopTank</h1>
+<h1 align="center">Showcellar</h1>
 <h3 align="center">A community-built web client for personal media</h3>
 
 ---
 
 <p align="center">
-<img alt="SlopTank logo" src=".github/sloptank-mark.svg" width="160"/>
+<img alt="Showcellar logo" src=".github/sloptank-mark.svg" width="160"/>
 <br/>
 <br/>
-<a href="https://github.com/aaron13100/SlopTank/blob/master/LICENSE">
-<img alt="GPL 2.0 License" src="https://img.shields.io/github/license/aaron13100/SlopTank.svg"/>
+<a href="https://github.com/aaron13100/Showcellar/blob/master/LICENSE">
+<img alt="GPL 2.0 License" src="https://img.shields.io/github/license/aaron13100/Showcellar.svg"/>
 </a>
-<a href="https://github.com/aaron13100/SlopTank/issues">
-<img alt="Issues" src="https://img.shields.io/github/issues/aaron13100/SlopTank.svg"/>
+<a href="https://github.com/aaron13100/Showcellar/issues">
+<img alt="Issues" src="https://img.shields.io/github/issues/aaron13100/Showcellar.svg"/>
 </a>
 </p>
 
-SlopTank is a customized frontend for desktop browsers and compatible clients. Everyone is welcome
+Showcellar is a customized frontend for desktop browsers and compatible clients. Everyone is welcome
 to contribute, including contributors using AI-assisted development tools.
 
-SlopTank is an independent fork based on
+Showcellar is an independent fork based on
 [Jellyfin Web](https://github.com/jellyfin/jellyfin-web). It is not affiliated with, endorsed by,
 or supported by the Jellyfin project. Jellyfin remains credited as the upstream project under the
 terms of the repository's GPL-2.0 license.
@@ -35,8 +35,8 @@ terms of the repository's GPL-2.0 license.
 1. Clone or download this repository.
 
    ```sh
-   git clone https://github.com/aaron13100/SlopTank.git
-   cd SlopTank
+   git clone https://github.com/aaron13100/Showcellar.git
+   cd Showcellar
    ```
 
 2. Install build dependencies in the project directory.
