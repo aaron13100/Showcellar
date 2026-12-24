@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-08-29, 2026-09-09, 2026-09-16, 2026-09-18.
+// SlopTank modification notice: added or changed by SlopTank on 2026-08-29, 2026-09-09, 2026-09-16, 2026-09-18, 2026-12-24.
 import { expect, test } from './fixtures';
 
 test.setTimeout(180_000);
@@ -21,7 +21,7 @@ test('the suite reaches the app and Jellyfin API through its configured origin',
         status: 200,
         body: { ProductName: 'SlopTank Server' }
     });
-    await expect(page).toHaveTitle(publicInfo.body.ServerName ?? 'SlopTank');
+    await expect(page).toHaveTitle(publicInfo.body.ServerName ?? 'Showcellar');
 });
 
 test('the browser harness removes a late webpack error overlay', async ({ page }) => {

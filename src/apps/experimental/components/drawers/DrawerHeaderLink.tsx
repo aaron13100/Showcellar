@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-07-19, 2026-07-22, 2026-09-09.
+// SlopTank modification notice: added or changed by SlopTank on 2026-07-19, 2026-07-22, 2026-09-09, 2026-12-24.
 import Box from '@mui/material/Box';
 import ListItemIcon from '@mui/material/ListItemIcon';
 import ListItemText from '@mui/material/ListItemText';
@@ -22,7 +22,7 @@ const DrawerHeaderLink = () => {
                 />
             </ListItemIcon>
             <ListItemText
-                primary={systemInfo?.ServerName || 'SlopTank'}
+                primary={systemInfo?.ServerName || 'Showcellar'}
                 secondary={systemInfo?.Version}
                 slotProps={{
                     primary: { variant: 'h6' }

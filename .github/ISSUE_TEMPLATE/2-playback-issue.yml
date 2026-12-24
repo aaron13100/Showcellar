@@ -1,4 +1,4 @@
-# SlopTank modification notice: added or changed by SlopTank on 2026-07-21, 2026-09-09.
+# SlopTank modification notice: added or changed by SlopTank on 2026-07-21, 2026-09-09, 2026-12-24.
 name: Playback Issue
 description: Create a bug report related to media playback
 labels:
@@ -11,9 +11,9 @@ body:
       label: "This issue respects the following points:"
       description: All conditions are **required**.
       options:
-        - label: This issue is **not** already reported on [GitHub](https://github.com/aaron13100/SlopTank/issues?q=is%3Aissue) _(I've searched it)_.
+        - label: This issue is **not** already reported on [GitHub](https://github.com/aaron13100/Showcellar/issues?q=is%3Aissue) _(I've searched it)_.
           required: true
-        - label: I understand SlopTank is an independent fork and is not supported by the Jellyfin project, and I agree to keep this report civil and on topic.
+        - label: I understand Showcellar is an independent fork and is not supported by the Jellyfin project, and I agree to keep this report civil and on topic.
           required: true
         - label: This report addresses only a single issue; If you encounter multiple issues, kindly create separate reports for each one.
           required: true

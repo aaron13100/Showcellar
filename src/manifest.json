@@ -1,8 +1,8 @@
 {
-    "name": "SlopTank",
+    "name": "Showcellar",
     "description": "Your media library, streamed to any screen",
     "lang": "en-US",
-    "short_name": "SlopTank",
+    "short_name": "Showcellar",
     "start_url": "./home",
     "scope": "../",
     "theme_color": "#071018",

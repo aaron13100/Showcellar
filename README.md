@@ -1,28 +1,29 @@
-<!-- SlopTank modification notice: added or changed by SlopTank on 2026-07-19, 2026-07-21, 2026-09-09. -->
-<h1 align="center">SlopTank</h1>
+<!-- SlopTank modification notice: added or changed by SlopTank on 2026-07-19, 2026-07-21, 2026-09-09, 2026-12-24. -->
+<h1 align="center">Showcellar</h1>
 <h3 align="center">A customized web client based on <a href="https://jellyfin.org">Jellyfin Web</a></h3>
 
 ---
 
 <p align="center">
-<img alt="SlopTank" src="src/assets/img/branding/sloptank-banner-transparent-v2.png"/>
+<img alt="Showcellar" src="src/assets/img/branding/sloptank-wordmark.svg" width="420"/>
 <br/>
 <br/>
-<a href="https://github.com/aaron13100/SlopTank/blob/master/LICENSE">
-<img alt="GPL 2.0 License" src="https://img.shields.io/github/license/aaron13100/SlopTank.svg"/>
+<a href="https://github.com/aaron13100/Showcellar/blob/master/LICENSE">
+<img alt="GPL 2.0 License" src="https://img.shields.io/github/license/aaron13100/Showcellar.svg"/>
 </a>
-<a href="https://github.com/aaron13100/SlopTank/issues">
-<img alt="Issues" src="https://img.shields.io/github/issues/aaron13100/SlopTank.svg"/>
+<a href="https://github.com/aaron13100/Showcellar/issues">
+<img alt="Issues" src="https://img.shields.io/github/issues/aaron13100/Showcellar.svg"/>
 </a>
 </p>
 
-SlopTank is a customized frontend based on Jellyfin Web for desktop browsers and compatible clients.
+Showcellar is a customized frontend based on Jellyfin Web for desktop browsers and compatible clients.
 It is an independent fork: it is not affiliated with, endorsed by, or supported by the Jellyfin
 project, and it does not use the Jellyfin name or logo as its own identity.
+Showcellar was called SlopTank until December 2026; older releases, notices and some internal names still use that name.
 
 Translations are inherited from upstream Jellyfin Web, whose translation work is managed on the
 <a href="https://translate.jellyfin.org/projects/jellyfin/jellyfin-web">Jellyfin Weblate</a>
-instance. SlopTank-specific strings are edited directly in `src/strings/en-us.json`.
+instance. Showcellar-specific strings are edited directly in `src/strings/en-us.json`.
 
 ## Build Process
 
@@ -36,8 +37,8 @@ instance. SlopTank-specific strings are edited directly in `src/strings/en-us.js
 1. Clone or download this repository.
 
    ```sh
-   git clone https://github.com/aaron13100/SlopTank.git
-   cd SlopTank
+   git clone https://github.com/aaron13100/Showcellar.git
+   cd Showcellar
    ```
 
 2. Install build dependencies in the project directory.
@@ -61,7 +62,7 @@ instance. SlopTank-specific strings are edited directly in `src/strings/en-us.js
 ## Directory Structure
 
 > [!NOTE]
-> Upstream Jellyfin Web is refactoring to a [new structure](https://forum.jellyfin.org/t-proposed-update-to-the-structure-of-jellyfin-web) based on [Bulletproof React](https://github.com/alan2207/bulletproof-react/blob/master/docs/project-structure.md) architecture guidelines, and SlopTank follows it.
+> Upstream Jellyfin Web is refactoring to a [new structure](https://forum.jellyfin.org/t-proposed-update-to-the-structure-of-jellyfin-web) based on [Bulletproof React](https://github.com/alan2207/bulletproof-react/blob/master/docs/project-structure.md) architecture guidelines, and Showcellar follows it.
 > Most new code should be organized under the appropriate app directory unless it is common/shared.
 
 ```

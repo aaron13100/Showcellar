@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-09-23, 2026-11-15.
+// SlopTank modification notice: added or changed by SlopTank on 2026-09-23, 2026-11-15, 2026-12-24.
 /**
  * One-off user-visible verification for queue task t_260921_214748_767 (c268):
  * mistimed English sidecar on The Pitt S01E08 (item ef2d373c566ee0f5f8d4e8526118af21),
@@ -141,7 +141,7 @@ async function probeSession(
         // exclude only the real native clients.
         const mine = sessions.filter((s: { Client?: string; NowPlayingItem?: { Id?: string } }) =>
             s.NowPlayingItem && s.NowPlayingItem.Id === itemId
-            && (s.Client || '').indexOf('SlopTank') === -1);
+            && !/SlopTank|Showcellar/.test(s.Client || ''));
         let subIndex: number | null = null;
         let playMethod: string | null = null;
         if (mine.length) {
@@ -252,7 +252,7 @@ async function stopMyPlayback(page: import('@playwright/test').Page, itemId: str
         const sessions = await fetch(`${base}/Sessions?ApiKey=${token}`).then(r => r.json());
         const mine = sessions.filter((s: { Client?: string; NowPlayingItem?: { Id?: string } }) =>
             s.NowPlayingItem && s.NowPlayingItem.Id === itemId
-            && (s.Client || '').indexOf('SlopTank') === -1);
+            && !/SlopTank|Showcellar/.test(s.Client || ''));
         for (const s of mine) {
             await fetch(`${base}/Sessions/${s.Id}/Playing/Stop`, { method: 'POST' });
         }

@@ -1,14 +1,14 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-07-22, 2026-08-12, 2026-08-29, 2026-09-09.
+// SlopTank modification notice: added or changed by SlopTank on 2026-07-22, 2026-08-12, 2026-08-29, 2026-09-09, 2026-12-24.
 import { expect, login, submitManualLogin, test } from './fixtures';
 
 const ELECTRIC_LAGOON_BACKGROUND = 'rgb(7, 16, 24)';
 
 test.setTimeout(120_000);
 
-test('public login keeps the SlopTank identity through an invalid sign-in', async ({ page, config }) => {
+test('public login keeps the Showcellar identity through an invalid sign-in', async ({ page, config }) => {
     await page.goto('/web/#/login');
 
-    const brand = page.getByRole('img', { name: 'SlopTank' });
+    const brand = page.getByRole('img', { name: 'Showcellar' });
     await expect(brand).toBeVisible({ timeout: 30_000 });
     await expect(brand).toHaveAttribute('src', /sloptank-wordmark\.svg/);
 
@@ -94,7 +94,7 @@ test('mobile login brand stays inside the viewport without horizontal overflow',
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/web/#/login');
 
-    const brand = page.getByRole('img', { name: 'SlopTank' });
+    const brand = page.getByRole('img', { name: 'Showcellar' });
     await expect(brand).toBeVisible({ timeout: 30_000 });
 
     const bounds = await brand.boundingBox();
@@ -123,7 +123,7 @@ test('dark home and item details share the Electric Lagoon shell and focus treat
     await expect(detailAction.locator('.detailButton-content')).toHaveCSS('outline-style', 'solid');
 });
 
-test('every shipped SlopTank install icon resolves from the public manifest', async ({ page }) => {
+test('every shipped Showcellar install icon resolves from the public manifest', async ({ page }) => {
     const manifestResponse = await page.request.get('/web/manifest.json');
     expect(manifestResponse.ok()).toBe(true);
     const manifest = await manifestResponse.json() as {

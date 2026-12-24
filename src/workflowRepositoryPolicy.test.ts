@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-07-22, 2026-07-23, 2026-07-24, 2026-09-09.
+// SlopTank modification notice: added or changed by SlopTank on 2026-07-22, 2026-07-23, 2026-07-24, 2026-09-09, 2026-12-24.
 /**
  * Regression coverage for the GitHub Actions manifests that users exercise by opening pull
  * requests or pushing branches to SlopTank. These assertions keep upstream-only Jellyfin gates
@@ -103,7 +103,7 @@ describe('SlopTank GitHub Actions repository policy', () => {
 
     it('runs the Playwright suite against a real SlopTank server on pull requests', () => {
         expect(qualityChecksWorkflow).toMatch(/^ {2}e2e:\n/m);
-        expect(qualityChecksWorkflow).toContain('repository: aaron13100/SlopTank-server');
+        expect(qualityChecksWorkflow).toContain('repository: aaron13100/Showcellar-server');
         expect(qualityChecksWorkflow).toMatch(/ref:\s+[0-9a-f]{40}/);
         expect(qualityChecksWorkflow).toContain('npm run build:production');
         expect(qualityChecksWorkflow).toContain('dotnet run --project server/Jellyfin.Server');

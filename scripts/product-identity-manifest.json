@@ -19,7 +19,7 @@
         {"path": "README.md", "line": "<h1 align=\"center\">Jellyfin Web</h1>"}
       ],
       "must_pass": [
-        {"path": "README.md", "line": "<h1 align=\"center\">SlopTank Server</h1>"},
+        {"path": "README.md", "line": "<h1 align=\"center\">Showcellar Server</h1>"},
         {"path": "README.md", "line": "<h3 align=\"center\">A customized media server based on <a href=\"https://jellyfin.org\">Jellyfin</a></h3>"},
         {"path": "README.md", "line": "<h3 align=\"center\">A customized web client based on <a href=\"https://jellyfin.org\">Jellyfin Web</a></h3>"},
         {"path": "fuzz/README.md", "line": "# Jellyfin fuzzing"},
