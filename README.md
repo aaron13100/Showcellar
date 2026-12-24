@@ -15,8 +15,11 @@
 </a>
 </p>
 
-Showcellar is a customized frontend for desktop browsers and compatible clients. Everyone is welcome
-to contribute, including contributors using AI-assisted development tools.
+Showcellar is a media server based on Jellyfin. Play your own movies and shows in a web browser, and share links that keep working when files change. [See what Showcellar does](https://aaron13100.github.io/Showcellar/).
+
+This repository holds the web client: the pages you see in the browser when you open your Showcellar server. The server and the Mac app are in [Showcellar-server](https://github.com/aaron13100/Showcellar-server).
+
+Everyone is welcome to contribute, including contributors using AI-assisted development tools.
 
 Showcellar is an independent fork based on
 [Jellyfin Web](https://github.com/jellyfin/jellyfin-web). It is not affiliated with, endorsed by,
@@ -59,9 +62,7 @@ terms of the repository's GPL-2.0 license.
 
 ## Directory Structure
 
-> [!NOTE]
-> We are in the process of refactoring to a [new structure](https://forum.jellyfin.org/t-proposed-update-to-the-structure-of-jellyfin-web) based on [Bulletproof React](https://github.com/alan2207/bulletproof-react/blob/master/docs/project-structure.md) architecture guidelines.
-> Most new code should be organized under the appropriate app directory unless it is common/shared.
+Most new code should be organized under the appropriate app directory unless it is common/shared.
 
 ```
 .
