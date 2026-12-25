@@ -30,22 +30,22 @@ const players = [];
 const asked = [];
 const toWorkers = [];
 let server;
-let origin;
+let serverOrigin;
 
 class RecordingWorker {
-    addEventListener() {}
-    removeEventListener() {}
+    addEventListener() { /* the worker never sends anything back */ }
+    removeEventListener() { /* nothing was registered */ }
     postMessage(message) {
         toWorkers.push(message);
     }
 
-    terminate() {}
+    terminate() { /* there is no thread to end */ }
 }
 
 const blankContext = {
-    clearRect() {},
-    drawImage() {},
-    putImageData() {},
+    clearRect() { /* nothing is drawn in jsdom */ },
+    drawImage() { /* nothing is drawn in jsdom */ },
+    putImageData() { /* nothing is drawn in jsdom */ },
     getImageData: () => ({ data: new Uint8ClampedArray(4) })
 };
 
@@ -66,9 +66,9 @@ beforeAll(async () => {
     await globalize.loadStrings('core');
 
     // Every subtitle request is held until the test answers it, like a track being prepared.
-    server = createServer((request, response) => {
+    server = createServer((incoming, response) => {
         const headers = { 'Access-Control-Allow-Origin': window.location.origin };
-        if (!request.url.startsWith('/track/')) {
+        if (!incoming.url.startsWith('/track/')) {
             response.writeHead(200, headers);
             response.end();
             return;
@@ -80,7 +80,7 @@ beforeAll(async () => {
                 response.end(body);
             },
             drop() {
-                request.socket.destroy();
+                incoming.socket.destroy();
             }
         };
         response.on('close', () => {
@@ -89,14 +89,14 @@ beforeAll(async () => {
         asked.push(held);
     });
     await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-    origin = `http://127.0.0.1:${server.address().port}`;
+    serverOrigin = `http://127.0.0.1:${server.address().port}`;
 
     let serverInfo = { Id: SERVER_ID };
     ServerConnections.addApiClient({
         accessToken: () => 'token',
         getNamedConfiguration: () => Promise.resolve({ EnableFallbackFont: false }),
-        getUrl: path => `${origin}/${path}`,
-        serverAddress: () => origin,
+        getUrl: path => `${serverOrigin}/${path}`,
+        serverAddress: () => serverOrigin,
         serverId: () => SERVER_ID,
         serverInfo(info) {
             if (info) serverInfo = info;
@@ -105,11 +105,8 @@ beforeAll(async () => {
     });
 });
 
-afterEach(context => {
+afterEach(() => {
     vi.useRealTimers();
-    if (context.task.result?.state === 'fail') {
-        console.log('DIAGNOSIS', asked.length, players[0]?.getSubtitleRenderingInfo().path, document.body.innerHTML.slice(0, 1500));
-    }
     for (const player of players.splice(0)) player.destroy();
     document.querySelectorAll('.videoPlayerContainer, .toast').forEach(element => {
         element.remove();
@@ -135,7 +132,7 @@ async function startPlayer() {
     const player = new HtmlVideoPlayer();
     players.push(player);
     const stream = (name, Codec) => ({
-        Type: 'Subtitle', Index: TRACK[name], Codec, IsExternal: true, DeliveryMethod: 'External', Path: `${origin}/track/${name}`
+        Type: 'Subtitle', Index: TRACK[name], Codec, IsExternal: true, DeliveryMethod: 'External', Path: `${serverOrigin}/track/${name}`
     });
     const options = {
         playMethod: 'DirectPlay',
@@ -159,13 +156,22 @@ function until(assertion) {
     }, { timeout: 20_000 });
 }
 
+/**
+ * Waits for the player to drop a request. waitFor moves the faked clock only
+ * by its own interval, at most 10 s here, so a deadline cannot pass for this.
+ */
+function dropped(held) {
+    return vi.waitFor(() => expect(held.abandoned).toBe(true), { timeout: 10_000 });
+}
+
 /** The subtitle request number `count`, once the server has received it. */
-async function request(count) {
+async function nthRequest(count) {
     await until(() => expect(asked.length).toBeGreaterThanOrEqual(count));
     return asked[count - 1];
 }
 
-const shownText = () => document.querySelector('.videoSubtitlesInner')?.textContent ?? null;
+const textIn = selector => document.querySelector(selector)?.textContent.replaceAll('\u200e', '') ?? null;
+const shownText = () => textIn('.videoSubtitlesInner');
 const toastText = () => document.querySelector('.toast')?.textContent ?? '';
 const assTracks = () => toWorkers.filter(message => message.target === 'worker-init');
 const pgsTracks = () => toWorkers.filter(message => message.op === 'loadFromUrl');
@@ -175,7 +181,7 @@ describe('a subtitle track the server is still preparing', { timeout: 30_000 }, 
     it('shows the text when preparing takes longer than 30 seconds', async () => {
         const player = await startPlayer();
         player.setSubtitleStreamIndex(TRACK.srt);
-        const first = await request(1);
+        const first = await nthRequest(1);
 
         await vi.advanceTimersByTimeAsync(125_000);
         first.answer(200, cueList('ready at last'));
@@ -186,9 +192,9 @@ describe('a subtitle track the server is still preparing', { timeout: 30_000 }, 
     it.each([504, 524])('asks again when a proxy stops waiting with %i', async status => {
         const player = await startPlayer();
         player.setSubtitleStreamIndex(TRACK.srt);
-        (await request(1)).answer(status, 'gateway timeout');
+        (await nthRequest(1)).answer(status, 'gateway timeout');
 
-        (await request(2)).answer(200, cueList('second ask'));
+        (await nthRequest(2)).answer(200, cueList('second ask'));
 
         await until(() => expect(shownText()).toBe('second ask'));
         expect(toastText()).toBe('');
@@ -197,11 +203,11 @@ describe('a subtitle track the server is still preparing', { timeout: 30_000 }, 
     it('asks again when the connection drops after a long wait', async () => {
         const player = await startPlayer();
         player.setSubtitleStreamIndex(TRACK.srt);
-        const first = await request(1);
+        const first = await nthRequest(1);
         await vi.advanceTimersByTimeAsync(300_000);
         first.drop();
 
-        (await request(2)).answer(200, cueList('after the drop'));
+        (await nthRequest(2)).answer(200, cueList('after the drop'));
 
         await until(() => expect(shownText()).toBe('after the drop'));
     });
@@ -209,12 +215,12 @@ describe('a subtitle track the server is still preparing', { timeout: 30_000 }, 
     it('cancels the request when the viewer changes track', async () => {
         const player = await startPlayer();
         player.setSubtitleStreamIndex(TRACK.srt);
-        const first = await request(1);
+        const first = await nthRequest(1);
 
         player.setSubtitleStreamIndex(TRACK.otherSrt);
-        const second = await request(2);
+        const second = await nthRequest(2);
 
-        await until(() => expect(first.abandoned).toBe(true));
+        await dropped(first);
         second.answer(200, cueList('new track'));
         await until(() => expect(shownText()).toBe('new track'));
     });
@@ -225,11 +231,11 @@ describe('a subtitle track the server is still preparing', { timeout: 30_000 }, 
     ])('cancels the request when the viewer %s', async (_, leave) => {
         const player = await startPlayer();
         player.setSubtitleStreamIndex(TRACK.srt);
-        const first = await request(1);
+        const first = await nthRequest(1);
 
         void leave(player);
 
-        await until(() => expect(first.abandoned).toBe(true));
+        await dropped(first);
         await vi.advanceTimersByTimeAsync(10_000);
         expect(asked).toHaveLength(1);
         expect(toastText()).toBe('');
@@ -238,7 +244,7 @@ describe('a subtitle track the server is still preparing', { timeout: 30_000 }, 
     it('keeps waiting when the viewer picks the same track again', async () => {
         const player = await startPlayer();
         player.setSubtitleStreamIndex(TRACK.srt);
-        const first = await request(1);
+        const first = await nthRequest(1);
 
         player.setSubtitleStreamIndex(TRACK.srt);
         await vi.advanceTimersByTimeAsync(1_000);
@@ -251,21 +257,21 @@ describe('a subtitle track the server is still preparing', { timeout: 30_000 }, 
     it('shows the failure the server reports and asks again when the track is picked again', async () => {
         const player = await startPlayer();
         player.setSubtitleStreamIndex(TRACK.srt);
-        (await request(1)).answer(500, 'Error processing request.');
+        (await nthRequest(1)).answer(500, 'Error processing request.');
 
         await until(() => expect(toastText()).toBe('Subtitles could not be loaded (HTTP 500)'));
         expect(player.getSubtitleRenderingInfo().path).toBe('none');
         expect(asked).toHaveLength(1);
 
         player.setSubtitleStreamIndex(TRACK.srt);
-        (await request(2)).answer(200, cueList('worked this time'));
+        (await nthRequest(2)).answer(200, cueList('worked this time'));
         await until(() => expect(shownText()).toBe('worked this time'));
     });
 
     it('shows a connection that fails at once instead of asking again', async () => {
         const player = await startPlayer();
         player.setSubtitleStreamIndex(TRACK.srt);
-        (await request(1)).drop();
+        (await nthRequest(1)).drop();
 
         await until(() => expect(toastText()).toContain('Subtitles could not be loaded ('));
         expect(asked).toHaveLength(1);
@@ -275,7 +281,7 @@ describe('a subtitle track the server is still preparing', { timeout: 30_000 }, 
         const script = '[Script Info]\nScriptType: v4.00+\n';
         const player = await startPlayer();
         player.setSubtitleStreamIndex(TRACK.ass);
-        const first = await request(1);
+        const first = await nthRequest(1);
         await vi.advanceTimersByTimeAsync(125_000);
         expect(assTracks()).toHaveLength(0);
 
@@ -289,39 +295,39 @@ describe('a subtitle track the server is still preparing', { timeout: 30_000 }, 
     it('starts the PGS renderer once the server has the track', async () => {
         const player = await startPlayer();
         player.setSubtitleStreamIndex(TRACK.pgs);
-        (await request(1)).answer(524, 'gateway timeout');
-        const second = await request(2);
+        (await nthRequest(1)).answer(524, 'gateway timeout');
+        const second = await nthRequest(2);
         expect(pgsTracks()).toHaveLength(0);
 
         second.answer(200, 'PG');
 
         await until(() => expect(pgsTracks()).toHaveLength(1));
-        expect(pgsTracks()[0].url).toBe(`${origin}/track/pgs`);
+        expect(pgsTracks()[0].url).toBe(`${serverOrigin}/track/pgs`);
     });
 
     it.each(['ass', 'pgs'])('cancels the %s request when the viewer changes track', async name => {
         const player = await startPlayer();
         player.setSubtitleStreamIndex(TRACK[name]);
-        const first = await request(1);
+        const first = await nthRequest(1);
 
         player.setSubtitleStreamIndex(TRACK.srt);
 
-        await until(() => expect(first.abandoned).toBe(true));
+        await dropped(first);
         expect([...assTracks(), ...pgsTracks()]).toHaveLength(0);
     });
 
     it('keeps the second language loading while the first one changes', async () => {
         const player = await startPlayer();
         player.setSubtitleStreamIndex(TRACK.srt);
-        (await request(1)).answer(200, cueList('first language'));
+        (await nthRequest(1)).answer(200, cueList('first language'));
         await until(() => expect(shownText()).toBe('first language'));
 
         player.setSecondarySubtitleStreamIndex(TRACK.otherSrt);
-        const secondary = await request(2);
+        const secondary = await nthRequest(2);
         player.setSubtitleStreamIndex(TRACK.ass);
-        await request(3);
+        await nthRequest(3);
         secondary.answer(200, cueList('second language'));
 
-        await until(() => expect(document.querySelector('.videoSecondarySubtitlesInner')?.textContent).toBe('second language'));
+        await until(() => expect(textIn('.videoSecondarySubtitlesInner')).toBe('second language'));
     });
 });

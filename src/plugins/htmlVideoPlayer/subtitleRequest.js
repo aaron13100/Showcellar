@@ -37,17 +37,77 @@ function pause(ms, signal) {
             reject(signal.reason);
             return;
         }
-        let timer;
         const abort = () => {
             clearTimeout(timer);
             reject(signal.reason);
         };
-        timer = setTimeout(() => {
+        const timer = setTimeout(() => {
             signal.removeEventListener('abort', abort);
             resolve();
         }, ms);
         signal.addEventListener('abort', abort, { once: true });
     });
+}
+
+/**
+ * The subtitle requests of the player's two text tracks: the first is track 0,
+ * the second is track 1. Each has its own signal, replaced when that track is
+ * torn down, so what was started for it ends and installs nothing. Picking the
+ * same track again tears nothing down, so a track still being prepared is kept.
+ */
+export class SubtitleRequests {
+    // eslint-disable-next-line compat/compat -- lib/legacy installs abortcontroller-polyfill before the app starts.
+    #controllers = [ new AbortController(), new AbortController() ];
+    #busy;
+    #idle;
+
+    /**
+     * @param {object} indicator
+     * @param {() => void} indicator.busy - A request started waiting.
+     * @param {() => void} indicator.idle - That request ended, however it ended.
+     */
+    constructor({ busy, idle }) {
+        this.#busy = busy;
+        this.#idle = idle;
+    }
+
+    /**
+     * @param {number} [track] - 1 for the second track, anything else for the first.
+     * @returns {AbortSignal} Aborted once that track is torn down.
+     */
+    signal(track) {
+        return this.#controllers[track === 1 ? 1 : 0].signal;
+    }
+
+    /**
+     * @param {number} [track] - The track being torn down, or undefined for both.
+     */
+    abandon(track) {
+        for (const index of track === 0 || track === 1 ? [ track ] : [ 0, 1 ]) {
+            this.#controllers[index].abort();
+            // eslint-disable-next-line compat/compat -- lib/legacy installs abortcontroller-polyfill before the app starts.
+            this.#controllers[index] = new AbortController();
+        }
+    }
+
+    /**
+     * {@link requestSubtitle}, shown to the viewer as waiting for as long as it takes.
+     *
+     * @template T
+     * @param {string} url - The track's address.
+     * @param {object} request
+     * @param {AbortSignal} request.signal - From {@link SubtitleRequests#signal}.
+     * @param {(response: Response) => T | Promise<T>} request.read - Takes what is needed from the answer.
+     * @returns {Promise<T>}
+     */
+    async load(url, { signal, read }) {
+        this.#busy();
+        try {
+            return await requestSubtitle(url, { signal, read });
+        } finally {
+            this.#idle();
+        }
+    }
 }
 
 /**

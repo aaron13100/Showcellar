@@ -1,5 +1,5 @@
 // SlopTank modification notice: added or changed by SlopTank on 2026-03-12, 2026-07-18, 2026-07-19, 2026-07-22, 2026-07-23, 2026-07-24, 2026-07-25, 2026-07-26, 2026-07-31, 2026-08-09, 2026-08-29, 2026-09-08, 2026-09-09, 2026-09-27, 2026-09-30, 2026-10-01, 2026-10-07, 2026-10-08, 2026-10-13, 2026-10-16, 2026-11-01, 2026-11-05, 2026-11-15, 2026-11-29, 2026-12-04, 2026-12-08, 2026-12-10, 2026-12-13, 2026-12-19, 2026-12-25.
-import { requestSubtitle } from './subtitleRequest';
+import { SubtitleRequests } from './subtitleRequest';
 import DOMPurify from 'dompurify';
 import debounce from 'lodash-es/debounce';
 import ResizeObserver from 'resize-observer-polyfill';
@@ -452,14 +452,11 @@ export class HtmlVideoPlayer {
      * @type {number[]}
      */
     #subtitleRenderGenerations = [ 0, 0 ];
-    /**
-     * One controller per target text track, replaced when that track is torn
-     * down. Everything started for the installed track holds its signal: its
-     * requests end and its late completions install nothing. Picking the same
-     * track again tears nothing down, so a track still being prepared is kept.
-     * @type {AbortController[]}
-     */
-    #subtitleRequests = [ new AbortController(), new AbortController() ];
+    /** Everything started for an installed text track holds its signal from here. */
+    #subtitleRequests = new SubtitleRequests({
+        busy: () => this.incrementFetchQueue(),
+        idle: () => this.decrementFetchQueue()
+    });
     /**
      * How the current primary subtitle is being rendered. 'pending' while an
      * async determination (burn-in probe, subtitle fetch, renderer import) is
@@ -1723,30 +1720,6 @@ export class HtmlVideoPlayer {
 
     /**
      * @private
-     * @param {number} [targetTrackIndex] - Secondary track, or anything else for the primary one.
-     * @returns {AbortSignal} Aborted once that track is torn down.
-     */
-    getSubtitleSignal(targetTrackIndex) {
-        const index = this.isSecondaryTrack(targetTrackIndex) ? SECONDARY_TEXT_TRACK_INDEX : PRIMARY_TEXT_TRACK_INDEX;
-        return this.#subtitleRequests[index].signal;
-    }
-
-    /**
-     * @private
-     * @param {number} [targetTrackIndex] - Target track, or undefined for both.
-     */
-    abandonSubtitleRequests(targetTrackIndex) {
-        const targets = this.isPrimaryTrack(targetTrackIndex) || this.isSecondaryTrack(targetTrackIndex) ?
-            [ targetTrackIndex ] :
-            [ PRIMARY_TEXT_TRACK_INDEX, SECONDARY_TEXT_TRACK_INDEX ];
-        for (const target of targets) {
-            this.#subtitleRequests[target].abort();
-            this.#subtitleRequests[target] = new AbortController();
-        }
-    }
-
-    /**
-     * @private
      * @param {number} targetTrackIndex - Target track the work was started for.
      * @param {number} generation - Generation captured when the work started.
      * @returns {boolean} False when the work has been superseded.
@@ -1798,7 +1771,7 @@ export class HtmlVideoPlayer {
      */
     destroyCustomTrack(videoElement, targetTrackIndex) {
         this.bumpSubtitleRenderGeneration(targetTrackIndex);
-        this.abandonSubtitleRequests(targetTrackIndex);
+        this.#subtitleRequests.abandon(targetTrackIndex);
         if (!this.isSecondaryTrack(targetTrackIndex)) {
             this.setSubtitleRenderPath('none');
         }
@@ -1851,25 +1824,6 @@ export class HtmlVideoPlayer {
     }
 
     /**
-     * Wait for a subtitle track the server may still be preparing, showing that
-     * the player is fetching for as long as it does.
-     * @private
-     * @template T
-     * @param {string} url - The track's address.
-     * @param {AbortSignal} signal - The selection's signal.
-     * @param {(response: Response) => T | Promise<T>} read - Takes what is needed from the answer.
-     * @returns {Promise<T>}
-     */
-    async awaitSubtitle(url, signal, read) {
-        this.incrementFetchQueue();
-        try {
-            return await requestSubtitle(url, { signal, read });
-        } finally {
-            this.decrementFetchQueue();
-        }
-    }
-
-    /**
      * A subtitle track could not be loaded: say why, and forget the selection so
      * that choosing the track again asks again.
      * @private
@@ -1896,7 +1850,7 @@ export class HtmlVideoPlayer {
             return this.fetchSubtitlesUwp(track, item);
         }
 
-        return this.awaitSubtitle(getTextTrackUrl(track, item, '.js'), signal, response => response.json());
+        return this.#subtitleRequests.load(getTextTrackUrl(track, item, '.js'), { signal, read: response => response.json() });
     }
 
     /**
@@ -1939,7 +1893,7 @@ export class HtmlVideoPlayer {
         const rendererIndex = this.isSecondaryTrack(targetTextTrackIndex) ?
             SECONDARY_TEXT_TRACK_INDEX :
             PRIMARY_TEXT_TRACK_INDEX;
-        const signal = this.getSubtitleSignal(rendererIndex);
+        const signal = this.#subtitleRequests.signal(rendererIndex);
         if (this.isPrimaryTrack(rendererIndex)) {
             this.setSubtitleRenderPath('pending');
         }
@@ -1965,7 +1919,7 @@ export class HtmlVideoPlayer {
         // address once and tell nobody when that failed.
         let content;
         try {
-            content = await this.awaitSubtitle(getTextTrackUrl(track, item), signal, response => response.text());
+            content = await this.#subtitleRequests.load(getTextTrackUrl(track, item), { signal, read: response => response.text() });
         } catch (error) {
             if (!signal.aborted) this.reportSubtitleFailure(error, rendererIndex);
             return;
@@ -2346,13 +2300,13 @@ export class HtmlVideoPlayer {
      * @private
      */
     async renderPgs(videoElement, track, item) {
-        const signal = this.getSubtitleSignal(PRIMARY_TEXT_TRACK_INDEX);
+        const signal = this.#subtitleRequests.signal(PRIMARY_TEXT_TRACK_INDEX);
         const subUrl = getTextTrackUrl(track, item);
         this.setSubtitleRenderPath('pending');
         // libpgs asks for the address itself and tells nobody when that fails,
         // so it starts once the server has the track. The body is left to it.
         try {
-            await this.awaitSubtitle(subUrl, signal, response => response.body?.cancel());
+            await this.#subtitleRequests.load(subUrl, { signal, read: response => response.body?.cancel() });
         } catch (error) {
             if (!signal.aborted) this.reportSubtitleFailure(error, PRIMARY_TEXT_TRACK_INDEX);
             return;
@@ -2417,7 +2371,7 @@ export class HtmlVideoPlayer {
      * @private
      */
     renderSubtitlesWithCustomElement(videoElement, track, item, targetTextTrackIndex) {
-        const signal = this.getSubtitleSignal(targetTextTrackIndex);
+        const signal = this.#subtitleRequests.signal(targetTextTrackIndex);
         if (!this.isSecondaryTrack(targetTextTrackIndex)) {
             this.setSubtitleRenderPath('pending');
         }
@@ -2874,7 +2828,7 @@ export class HtmlVideoPlayer {
         }
 
         // download the track json
-        const signal = this.getSubtitleSignal(targetTextTrackIndex);
+        const signal = this.#subtitleRequests.signal(targetTextTrackIndex);
         if (!this.isSecondaryTrack(targetTextTrackIndex)) {
             this.setSubtitleRenderPath('pending');
         }

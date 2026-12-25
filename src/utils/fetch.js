@@ -95,6 +95,7 @@ export class RequestTimeoutError extends Error {
  * @returns {Promise<T>}
  */
 export async function fetchWithTimeout(url, options = {}, timeoutMs = 30_000, readResponse) {
+    // eslint-disable-next-line compat/compat -- lib/legacy installs abortcontroller-polyfill before the app starts.
     const controller = new AbortController();
     const signal = options.signal;
     const abort = () => controller.abort(signal?.reason);
