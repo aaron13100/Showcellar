@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09, 2026-11-29.
+// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09, 2026-11-29, 2026-12-25.
 import { claimAutomaticStartupRetry, showStartupFailure } from './startupFailure';
 import { StartupError } from './startupStep';
 
@@ -53,21 +53,27 @@ export class DynamicImportError extends Error {
 /** Match webpack JS and CSS chunk loads and native lazy-import network failures. */
 function isChunkLoadFailure(cause: unknown): boolean {
     if (!(cause instanceof Error)) return false;
-    return cause.name === 'ChunkLoadError' ||
-        (cause as Error & { code?: string }).code === 'CSS_CHUNK_LOAD_FAILED' ||
-        /failed to fetch dynamically imported module|error loading dynamically imported module|importing a module script failed/i.test(cause.message);
+    return cause.name === 'ChunkLoadError'
+        || (cause as Error & { code?: string }).code === 'CSS_CHUNK_LOAD_FAILED'
+        || /failed to fetch dynamically imported module|error loading dynamically imported module|importing a module script failed/i.test(cause.message);
+}
+
+interface LoadOptions {
+    /** Nobody has asked for this module yet: a failure is only reported to the caller, without the retry, the reload or the failure screen. */
+    ahead?: boolean
 }
 
 /** Load a module, giving a missing chunk one retry and its build one reload. */
 export async function loadDynamicModule<T>(
     loader: DynamicModuleLoader<T>,
-    moduleSpecifier: string
+    moduleSpecifier: string,
+    { ahead = false }: LoadOptions = {}
 ): Promise<T> {
     try {
         return await loader();
     } catch (cause) {
         if (cause instanceof DynamicImportError) throw cause;
-        if (!isChunkLoadFailure(cause)) throw new DynamicImportError(moduleSpecifier, cause);
+        if (ahead || !isChunkLoadFailure(cause)) throw new DynamicImportError(moduleSpecifier, cause);
     }
 
     await wait(1000);

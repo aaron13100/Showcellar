@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-07-19, 2026-09-08, 2026-09-09, 2026-10-13, 2026-11-15, 2026-11-29, 2026-11-30, 2026-12-13.
+// SlopTank modification notice: added or changed by SlopTank on 2026-07-19, 2026-09-08, 2026-09-09, 2026-10-13, 2026-11-15, 2026-11-29, 2026-11-30, 2026-12-13, 2026-12-25.
 import { AUTHORIZATION_HEADER } from '@jellyfin/sdk/lib/constants';
 import { getAuthorizationHeader } from '@jellyfin/sdk/lib/utils';
 import { MINIMUM_VERSION } from '@jellyfin/sdk/lib/versions';
@@ -167,8 +167,6 @@ export default class ConnectionManager {
         };
 
         self.addApiClient = (apiClient) => {
-            self._apiClients.push(apiClient);
-
             const existingServers = credentialProvider
                 .credentials()
                 .Servers.filter(
@@ -188,6 +186,11 @@ export default class ConnectionManager {
             }
 
             apiClient.serverInfo(existingServer);
+
+            // One client per server: getApiClients() may already have made one from the saved server. If both stayed, signing in
+            // would put the token on this one while getApiClient() kept handing out the other, still signed out.
+            self._apiClients = self._apiClients.filter((other) => !existingServer.Id || other.serverInfo()?.Id !== existingServer.Id);
+            self._apiClients.push(apiClient);
 
             apiClient.onAuthenticated = (instance, result) => onAuthenticated(instance, result, {}, true);
 

@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-08-12, 2026-09-09.
+// SlopTank modification notice: added or changed by SlopTank on 2026-08-12, 2026-09-09, 2026-12-25.
 import React, { StrictMode, useCallback, useState } from 'react';
 import AppBar from '@mui/material/AppBar';
 import Box from '@mui/material/Box';
@@ -10,12 +10,13 @@ import AppBody from 'components/AppBody';
 import CustomCss from 'components/CustomCss';
 import ElevationScroll from 'components/ElevationScroll';
 import ThemeCss from 'components/ThemeCss';
+import { PUBLIC_PATHS } from 'components/router/appRouter';
 import { useApi } from 'hooks/useApi';
 import { useIsVideoOsdMounted } from 'hooks/useVideoOsdPresence';
 
 import AppToolbar from './components/AppToolbar';
 import VideoOsdToolbar from './components/AppToolbar/VideoOsdToolbar';
-import AppDrawer, { isDrawerPath } from './components/drawers/AppDrawer';
+import AppDrawer from './components/drawers/AppDrawer';
 
 import './AppOverrides.scss';
 
@@ -29,7 +30,11 @@ export const Component = () => {
     const isVideoOsdMounted = useIsVideoOsdMounted();
 
     const isMediumScreen = useMediaQuery((t: Theme) => t.breakpoints.up('md'));
-    const isDrawerAvailable = isDrawerPath(location.pathname) && Boolean(user) && !isMediumScreen;
+    // Below the medium width every signed-in page keeps its navigation in the
+    // drawer, except the player and the public pages. Decided by exclusion so
+    // that a new spelling of an address cannot silently drop the drawer.
+    const isDrawerAvailable = !isMediumScreen && !isVideoOsdMounted
+        && Boolean(user) && !PUBLIC_PATHS.includes(location.pathname);
     const isDrawerOpen = isDrawerActive && isDrawerAvailable;
 
     const onToggleDrawer = useCallback(() => {
@@ -52,7 +57,7 @@ export const Component = () => {
                                 }}
                             >
                                 <AppToolbar
-                                    isDrawerAvailable={!isMediumScreen && isDrawerAvailable}
+                                    isDrawerAvailable={isDrawerAvailable}
                                     isDrawerOpen={isDrawerOpen}
                                     onDrawerButtonClick={onToggleDrawer}
                                 />

@@ -1,4 +1,4 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09, 2026-11-05, 2026-11-15, 2026-12-04.
+// SlopTank modification notice: added or changed by SlopTank on 2026-09-08, 2026-09-09, 2026-11-05, 2026-11-15, 2026-12-04, 2026-12-25.
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
@@ -6,6 +6,8 @@ import globalize from '../../../lib/globalize';
 import { clearBackdrop } from '../../../components/backdrop/backdrop';
 import layoutManager from '../../../components/layoutManager';
 import Page from '../../../components/Page';
+// The tab Home opens on: part of this page's own code, so that drawing the page does not start another round of requests.
+import HomeTab from '../../../controllers/hometab';
 import { EventType } from 'constants/eventType';
 import Events from 'utils/events';
 
@@ -23,7 +25,8 @@ type ControllerProps = {
     onResume: (
         options: OnResumeOptions
     ) => void;
-    refreshed: boolean;
+    /** Set once the tab has been shown. */
+    refreshed?: boolean;
     onPause: () => void;
     destroy: () => void;
 };
@@ -56,34 +59,23 @@ const Home = () => {
         return element.current?.querySelectorAll('.tabContent');
     };
 
-    const getTabController = useCallback((index: number) => {
+    const getTabController = useCallback(async (index: number) => {
         if (index == null) {
             throw new Error('index cannot be null');
         }
 
-        let depends = '';
+        const ControllerFactory = index === 1 ?
+            (await loadDynamicModule(() => import(/* webpackChunkName: "favorites" */ '../../../controllers/favorites'), '../../../controllers/favorites')).default :
+            HomeTab;
+        let controller = tabControllers[index];
 
-        switch (index) {
-            case 0:
-                depends = 'hometab';
-                break;
-
-            case 1:
-                depends = 'favorites';
+        if (!controller) {
+            const tabContent = element.current?.querySelector(".tabContent[data-index='" + index + "']");
+            controller = new ControllerFactory(tabContent, null) as ControllerProps;
+            tabControllers[index] = controller;
         }
 
-        return loadDynamicModule(() => import(/* webpackChunkName: "[request]", webpackExclude: /(?:^|[\\/])(?:__tests__|__mocks__|__fixtures__|fixtures?|tests?|mocks?)(?:[\\/]|$)|(?:\.(?:test|spec|stories|story|bench|benchmark|fixture|mock)(?:-d)?\.[cm]?[jt]sx?|\.snap)$/i */ `../../../controllers/${depends}`),
-            `../../../controllers/${depends}`).then(({ default: ControllerFactory }) => {
-            let controller = tabControllers[index];
-
-            if (!controller) {
-                const tabContent = element.current?.querySelector(".tabContent[data-index='" + index + "']");
-                controller = new ControllerFactory(tabContent, null);
-                tabControllers[index] = controller;
-            }
-
-            return controller;
-        });
+        return controller;
     }, [ tabControllers ]);
 
     const loadTab = useCallback((index: number, previousIndex: number | null) => {

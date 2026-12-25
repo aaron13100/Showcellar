@@ -1,8 +1,9 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-07-31, 2026-08-03, 2026-08-29, 2026-09-08, 2026-09-09, 2026-10-13, 2026-11-03, 2026-11-05, 2026-11-15.
+// SlopTank modification notice: added or changed by SlopTank on 2026-07-31, 2026-08-03, 2026-08-29, 2026-09-08, 2026-09-09, 2026-10-13, 2026-11-03, 2026-11-05, 2026-11-15, 2026-12-25.
 import DOMPurify from 'dompurify';
 import markdownIt from 'markdown-it';
 
 import { AppFeature } from 'constants/appFeature';
+import { AppType } from 'constants/appType';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 
 import { appHost } from '../../../components/apphost';
@@ -19,6 +20,7 @@ import Dashboard from '../../../utils/dashboard';
 import toast from '../../../components/toast/toast';
 import dialogHelper from '../../../components/dialogHelper/dialogHelper';
 import baseAlert from '../../../components/alert';
+import { fetchPageAhead } from '../../../components/router/AsyncRoute';
 import { getDefaultBackgroundClass } from '../../../components/cardbuilder/cardBuilderUtils';
 
 import './login.scss';
@@ -132,6 +134,13 @@ function authenticateQuickConnect(apiClient, targetUrl) {
 function onLoginSuccessful(id, accessToken, apiClient, url) {
     Dashboard.onServerChanged(id, accessToken, apiClient);
     Dashboard.navigate(url || 'home');
+}
+
+/** Once the form is up, use the time the person spends typing to fetch the Home that signing in opens (other layouts open a different one). */
+function fetchHomeAhead() {
+    if (layoutManager.experimental) {
+        fetchPageAhead('home', AppType.Experimental);
+    }
 }
 
 function showManualForm(context, showCancel, focusPassword) {
@@ -435,7 +444,7 @@ export default function (view, params) {
                 showToast: message => toast(message),
                 unableToConnectMessage: globalize.translate('MessageUnableToConnectToServer')
             });
-        });
+        }).then(fetchHomeAhead);
         queryClient.fetchQuery(getBrandingOptionsQuery(toApi(apiClient))).then(function (options) {
             const loginDisclaimer = view.querySelector('.loginDisclaimer');
 

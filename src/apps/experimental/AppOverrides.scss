@@ -1,4 +1,6 @@
-/* SlopTank modification notice: added or changed by SlopTank on 2026-12-14. */
+/* SlopTank modification notice: added or changed by SlopTank on 2026-12-14, 2026-12-25. */
+@use '../../styles/appBar' as *;
+
 // Default MUI breakpoints
 // https://mui.com/material-ui/customization/breakpoints/#default-breakpoints
 $mui-bp-sm: 600px;
@@ -25,7 +27,7 @@ $mui-bp-xl: 1536px;
 .libraryPage:not(
     .itemDetailPage
 ) {
-    padding-top: 3.25rem !important;
+    padding-top: $app-bar-height !important;
 }
 
 .layout-mobile {
