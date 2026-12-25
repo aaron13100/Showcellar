@@ -1673,6 +1673,7 @@
     "SubtitleGray": "Gray",
     "SubtitleGreen": "Green",
     "SubtitleLightGray": "Light Gray",
+    "SubtitleLoadFailed": "Subtitles could not be loaded ({0})",
     "SubtitleMagenta": "Magenta",
     "SubtitleOffset": "Subtitle Offset",
     "SubtitleOffsetEnableSubtitleFirst": "Turn on a subtitle track to adjust its timing.",

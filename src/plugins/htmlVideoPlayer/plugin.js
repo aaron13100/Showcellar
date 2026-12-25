@@ -1,5 +1,5 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-03-12, 2026-07-18, 2026-07-19, 2026-07-22, 2026-07-23, 2026-07-24, 2026-07-25, 2026-07-26, 2026-07-31, 2026-08-09, 2026-08-29, 2026-09-08, 2026-09-09, 2026-09-27, 2026-09-30, 2026-10-01, 2026-10-07, 2026-10-08, 2026-10-13, 2026-10-16, 2026-11-01, 2026-11-05, 2026-11-15, 2026-11-29, 2026-12-04, 2026-12-08, 2026-12-10, 2026-12-13, 2026-12-19.
-import { fetchWithTimeout } from 'utils/fetch';
+// SlopTank modification notice: added or changed by SlopTank on 2026-03-12, 2026-07-18, 2026-07-19, 2026-07-22, 2026-07-23, 2026-07-24, 2026-07-25, 2026-07-26, 2026-07-31, 2026-08-09, 2026-08-29, 2026-09-08, 2026-09-09, 2026-09-27, 2026-09-30, 2026-10-01, 2026-10-07, 2026-10-08, 2026-10-13, 2026-10-16, 2026-11-01, 2026-11-05, 2026-11-15, 2026-11-29, 2026-12-04, 2026-12-08, 2026-12-10, 2026-12-13, 2026-12-19, 2026-12-25.
+import { requestSubtitle } from './subtitleRequest';
 import DOMPurify from 'dompurify';
 import debounce from 'lodash-es/debounce';
 import ResizeObserver from 'resize-observer-polyfill';
@@ -44,6 +44,7 @@ import {
     getBufferedRanges
 } from '../../components/htmlMediaHelper';
 import itemHelper from '../../components/itemHelper';
+import toast from '../../components/toast/toast';
 import globalize from '../../lib/globalize';
 import profileBuilder, { canPlaySecondaryAudio } from '../../scripts/browserDeviceProfile';
 import { getIncludeCorsCredentials } from '../../scripts/settings/webSettings';
@@ -445,15 +446,20 @@ export class HtmlVideoPlayer {
         onChange: () => this.applySubtitleBaseline()
     });
     /**
-     * Monotonic render generation per target text track (primary, secondary).
-     * Bumped when a track (re)selection or teardown starts; every async
-     * subtitle completion validates its captured generation before mutating
-     * player state, so stale fetches/imports are discarded instead of
-     * installing a superseded track or renderer. Per-track because primary
-     * and secondary selections start and complete independently.
+     * Monotonic selection count per target text track (primary, secondary).
+     * Bumped when a track (re)selection or teardown starts, so that only the
+     * latest selection acts once its burn-in probe returns.
      * @type {number[]}
      */
     #subtitleRenderGenerations = [ 0, 0 ];
+    /**
+     * One controller per target text track, replaced when that track is torn
+     * down. Everything started for the installed track holds its signal: its
+     * requests end and its late completions install nothing. Picking the same
+     * track again tears nothing down, so a track still being prepared is kept.
+     * @type {AbortController[]}
+     */
+    #subtitleRequests = [ new AbortController(), new AbortController() ];
     /**
      * How the current primary subtitle is being rendered. 'pending' while an
      * async determination (burn-in probe, subtitle fetch, renderer import) is
@@ -1717,6 +1723,30 @@ export class HtmlVideoPlayer {
 
     /**
      * @private
+     * @param {number} [targetTrackIndex] - Secondary track, or anything else for the primary one.
+     * @returns {AbortSignal} Aborted once that track is torn down.
+     */
+    getSubtitleSignal(targetTrackIndex) {
+        const index = this.isSecondaryTrack(targetTrackIndex) ? SECONDARY_TEXT_TRACK_INDEX : PRIMARY_TEXT_TRACK_INDEX;
+        return this.#subtitleRequests[index].signal;
+    }
+
+    /**
+     * @private
+     * @param {number} [targetTrackIndex] - Target track, or undefined for both.
+     */
+    abandonSubtitleRequests(targetTrackIndex) {
+        const targets = this.isPrimaryTrack(targetTrackIndex) || this.isSecondaryTrack(targetTrackIndex) ?
+            [ targetTrackIndex ] :
+            [ PRIMARY_TEXT_TRACK_INDEX, SECONDARY_TEXT_TRACK_INDEX ];
+        for (const target of targets) {
+            this.#subtitleRequests[target].abort();
+            this.#subtitleRequests[target] = new AbortController();
+        }
+    }
+
+    /**
+     * @private
      * @param {number} targetTrackIndex - Target track the work was started for.
      * @param {number} generation - Generation captured when the work started.
      * @returns {boolean} False when the work has been superseded.
@@ -1768,6 +1798,7 @@ export class HtmlVideoPlayer {
      */
     destroyCustomTrack(videoElement, targetTrackIndex) {
         this.bumpSubtitleRenderGeneration(targetTrackIndex);
+        this.abandonSubtitleRequests(targetTrackIndex);
         if (!this.isSecondaryTrack(targetTrackIndex)) {
             this.setSubtitleRenderPath('none');
         }
@@ -1820,23 +1851,52 @@ export class HtmlVideoPlayer {
     }
 
     /**
+     * Wait for a subtitle track the server may still be preparing, showing that
+     * the player is fetching for as long as it does.
+     * @private
+     * @template T
+     * @param {string} url - The track's address.
+     * @param {AbortSignal} signal - The selection's signal.
+     * @param {(response: Response) => T | Promise<T>} read - Takes what is needed from the answer.
+     * @returns {Promise<T>}
+     */
+    async awaitSubtitle(url, signal, read) {
+        this.incrementFetchQueue();
+        try {
+            return await requestSubtitle(url, { signal, read });
+        } finally {
+            this.decrementFetchQueue();
+        }
+    }
+
+    /**
+     * A subtitle track could not be loaded: say why, and forget the selection so
+     * that choosing the track again asks again.
+     * @private
+     * @param {Error} error - The failure.
+     * @param {number} [targetTrackIndex] - Secondary track, or anything else for the primary one.
+     */
+    reportSubtitleFailure(error, targetTrackIndex) {
+        console.error('Failed to load subtitles', error);
+        if (this.isSecondaryTrack(targetTrackIndex)) {
+            this.destroyStoredTrackInfo(SECONDARY_TEXT_TRACK_INDEX);
+        } else {
+            this.destroyStoredTrackInfo(PRIMARY_TEXT_TRACK_INDEX);
+            this.setSubtitleRenderPath('none');
+            this.#pendingSubtitleOffset = null;
+        }
+        toast(globalize.translate('SubtitleLoadFailed', error.message));
+    }
+
+    /**
      * @private
      */
-    async fetchSubtitles(track, item) {
+    async fetchSubtitles(track, item, signal) {
         if (window.Windows && itemHelper.isLocalItem(item)) {
             return this.fetchSubtitlesUwp(track, item);
         }
 
-        this.incrementFetchQueue();
-        try {
-            const subtitles = await fetchWithTimeout(getTextTrackUrl(track, item, '.js'), {}, undefined, response => {
-                if (!response.ok) throw new TypeError(`Subtitle request failed with HTTP ${response.status}`);
-                return response.json();
-            });
-            return subtitles;
-        } finally {
-            this.decrementFetchQueue();
-        }
+        return this.awaitSubtitle(getTextTrackUrl(track, item, '.js'), signal, response => response.json());
     }
 
     /**
@@ -1875,11 +1935,11 @@ export class HtmlVideoPlayer {
     /**
      * @private
      */
-    renderSsaAss(videoElement, track, item, targetTextTrackIndex = PRIMARY_TEXT_TRACK_INDEX) {
+    async renderSsaAss(videoElement, track, item, targetTextTrackIndex = PRIMARY_TEXT_TRACK_INDEX) {
         const rendererIndex = this.isSecondaryTrack(targetTextTrackIndex) ?
             SECONDARY_TEXT_TRACK_INDEX :
             PRIMARY_TEXT_TRACK_INDEX;
-        const generation = this.#subtitleRenderGenerations[rendererIndex];
+        const signal = this.getSubtitleSignal(rendererIndex);
         if (this.isPrimaryTrack(rendererIndex)) {
             this.setSubtitleRenderPath('pending');
         }
@@ -1901,12 +1961,18 @@ export class HtmlVideoPlayer {
         const fallbackFontList = apiClient.getUrl('/FallbackFont/Fonts', {
             ApiKey: apiClient.accessToken()
         });
-        const authoredContentPromise = fetchWithTimeout(getTextTrackUrl(track, item), {}, undefined, response => {
-            if (!response.ok) throw new TypeError(`Subtitle request failed with HTTP ${response.status}`);
-            return response.text();
-        });
+        // libass is given the text, not the address: its worker would ask for the
+        // address once and tell nobody when that failed.
+        let content;
+        try {
+            content = await this.awaitSubtitle(getTextTrackUrl(track, item), signal, response => response.text());
+        } catch (error) {
+            if (!signal.aborted) this.reportSubtitleFailure(error, rendererIndex);
+            return;
+        }
+        if (signal.aborted) return;
         const htmlVideoPlayer = this;
-        const isCurrentRequest = () => this.isCurrentSubtitleRenderGeneration(rendererIndex, generation);
+        const isCurrentRequest = () => !signal.aborted;
         loadDynamicModule(() => import('@jellyfin/libass-wasm'),
             '@jellyfin/libass-wasm').then(({ default: SubtitlesOctopus }) => {
             if (!isCurrentRequest()) {
@@ -1919,7 +1985,7 @@ export class HtmlVideoPlayer {
 
             const options = {
                 video: videoElement,
-                subUrl: getTextTrackUrl(track, item),
+                subContent: content,
                 fonts: availableFonts,
                 workerUrl: `${appRouter.baseUrl()}/libraries/subtitles-octopus-worker.js`,
                 legacyWorkerUrl: `${appRouter.baseUrl()}/libraries/subtitles-octopus-worker-legacy.js`,
@@ -1948,12 +2014,7 @@ export class HtmlVideoPlayer {
                     // and every later ResizeObserver/window resize share the
                     // same letterboxed coordinate origin.
                     renderer.resize();
-                    htmlVideoPlayer.captureAssRendererState(
-                        renderer,
-                        rendererIndex,
-                        generation,
-                        authoredContentPromise
-                    );
+                    htmlVideoPlayer.captureAssRendererState(renderer, content);
                 },
                 timeOffset: this.#subtitleClock.offset,
 
@@ -2066,15 +2127,8 @@ export class HtmlVideoPlayer {
      * the source for every live user override.
      * @private
      */
-    captureAssRendererState(renderer, rendererIndex, generation, authoredContentPromise) {
-        const isCurrentRenderer = () =>
-            this.isCurrentSubtitleRenderGeneration(rendererIndex, generation)
-            && this.#currentAssRenderers[rendererIndex] === renderer;
-
-        authoredContentPromise.then(content => {
-            if (!isCurrentRenderer()) {
-                return;
-            }
+    captureAssRendererState(renderer, content) {
+        try {
             this.#assRendererStates.set(renderer, {
                 content,
                 appearanceKey: '',
@@ -2082,11 +2136,9 @@ export class HtmlVideoPlayer {
                     subtitleAppearanceHelper.getAssSubtitleBottomPercentage(content)
             });
             this.applyAssRendererAppearance(renderer);
-        }).catch(error => {
-            if (isCurrentRenderer()) {
-                console.warn('Failed to load ASS source for appearance controls', error);
-            }
-        });
+        } catch (error) {
+            console.warn('Failed to read the ASS source for appearance controls', error);
+        }
     }
 
     /**
@@ -2293,21 +2345,31 @@ export class HtmlVideoPlayer {
     /**
      * @private
      */
-    renderPgs(videoElement, track, item) {
-        const generation = this.#subtitleRenderGenerations[PRIMARY_TEXT_TRACK_INDEX];
+    async renderPgs(videoElement, track, item) {
+        const signal = this.getSubtitleSignal(PRIMARY_TEXT_TRACK_INDEX);
+        const subUrl = getTextTrackUrl(track, item);
         this.setSubtitleRenderPath('pending');
+        // libpgs asks for the address itself and tells nobody when that fails,
+        // so it starts once the server has the track. The body is left to it.
+        try {
+            await this.awaitSubtitle(subUrl, signal, response => response.body?.cancel());
+        } catch (error) {
+            if (!signal.aborted) this.reportSubtitleFailure(error, PRIMARY_TEXT_TRACK_INDEX);
+            return;
+        }
+        if (signal.aborted) return;
         loadDynamicModule(() => import('libpgs'),
             'libpgs').then((libpgs) => {
             // A stale completion must not install a renderer over a
             // superseded selection or a torn-down player.
-            if (!this.isCurrentSubtitleRenderGeneration(PRIMARY_TEXT_TRACK_INDEX, generation) || !this.#mediaElement) {
+            if (signal.aborted || !this.#mediaElement) {
                 return;
             }
 
             const aspectRatio = this.getAspectRatio() === 'auto' ? 'contain' : this.getAspectRatio();
             const options = {
                 video: videoElement,
-                subUrl: getTextTrackUrl(track, item),
+                subUrl,
                 workerUrl: `${appRouter.baseUrl()}/libraries/libpgs.worker.js`,
                 timeOffset: this.#subtitleClock.offset,
                 aspectRatio
@@ -2316,13 +2378,7 @@ export class HtmlVideoPlayer {
             this.setSubtitleRenderPath('pgs');
             this.applyPendingSubtitleOffset();
         }).catch((error) => {
-            if (!this.isCurrentSubtitleRenderGeneration(PRIMARY_TEXT_TRACK_INDEX, generation)) {
-                return;
-            }
-
-            console.error('Failed to load PGS renderer module', error);
-            this.setSubtitleRenderPath('none');
-            this.#pendingSubtitleOffset = null;
+            if (!signal.aborted) this.reportSubtitleFailure(error, PRIMARY_TEXT_TRACK_INDEX);
         });
     }
 
@@ -2361,17 +2417,15 @@ export class HtmlVideoPlayer {
      * @private
      */
     renderSubtitlesWithCustomElement(videoElement, track, item, targetTextTrackIndex) {
-        const generation = this.#subtitleRenderGenerations[
-            this.isSecondaryTrack(targetTextTrackIndex) ? SECONDARY_TEXT_TRACK_INDEX : PRIMARY_TEXT_TRACK_INDEX
-        ];
+        const signal = this.getSubtitleSignal(targetTextTrackIndex);
         if (!this.isSecondaryTrack(targetTextTrackIndex)) {
             this.setSubtitleRenderPath('pending');
         }
-        this.fetchSubtitles(track, item).then((subtitleData) => {
+        this.fetchSubtitles(track, item, signal).then((subtitleData) => {
             // Exit if the video element was destroyed while fetching, or the
-            // selection changed (a same-index next item still bumps the
-            // generation, so index comparison alone would accept stale data)
-            if (!this.#mediaElement || !this.isCurrentSubtitleRenderGeneration(targetTextTrackIndex, generation)) return;
+            // track was torn down (a same-index next item tears it down too,
+            // so index comparison alone would accept stale data)
+            if (!this.#mediaElement || signal.aborted) return;
 
             const subtitleAppearance = userSettings.getSubtitleAppearanceSettings();
             const subtitleVerticalPosition = parseInt(subtitleAppearance.verticalPosition, 10);
@@ -2411,15 +2465,7 @@ export class HtmlVideoPlayer {
             this.refreshSubtitleTextAtTime(videoElement.currentTime);
             this.#subtitleClock.startFrames(videoElement);
         }).catch((error) => {
-            if (!this.isCurrentSubtitleRenderGeneration(targetTextTrackIndex, generation)) {
-                return;
-            }
-
-            console.error(`Failed to fetch subtitles for custom rendering (track ${track.Index})`, error);
-            if (!this.isSecondaryTrack(targetTextTrackIndex)) {
-                this.setSubtitleRenderPath('none');
-                this.#pendingSubtitleOffset = null;
-            }
+            if (!signal.aborted) this.reportSubtitleFailure(error, targetTextTrackIndex);
         });
     }
 
@@ -2828,17 +2874,15 @@ export class HtmlVideoPlayer {
         }
 
         // download the track json
-        const generation = this.#subtitleRenderGenerations[
-            this.isSecondaryTrack(targetTextTrackIndex) ? SECONDARY_TEXT_TRACK_INDEX : PRIMARY_TEXT_TRACK_INDEX
-        ];
+        const signal = this.getSubtitleSignal(targetTextTrackIndex);
         if (!this.isSecondaryTrack(targetTextTrackIndex)) {
             this.setSubtitleRenderPath('pending');
         }
-        this.fetchSubtitles(track, item).then(data => {
+        this.fetchSubtitles(track, item, signal).then(data => {
             // Exit if the video element was destroyed while fetching, or the
-            // selection changed: a stale completion would repopulate the
+            // track was torn down: a stale completion would repopulate the
             // shared TextTrack with a superseded track's cues.
-            if (!this.#mediaElement || !this.isCurrentSubtitleRenderGeneration(targetTextTrackIndex, generation)) return;
+            if (!this.#mediaElement || signal.aborted) return;
 
             console.debug(`downloaded ${data.TrackEvents.length} track events`);
 
@@ -2867,15 +2911,7 @@ export class HtmlVideoPlayer {
             }
             this.applyPendingSubtitleOffset();
         }).catch((error) => {
-            if (!this.isCurrentSubtitleRenderGeneration(targetTextTrackIndex, generation)) {
-                return;
-            }
-
-            console.error(`Failed to fetch subtitles for native rendering (track ${track.Index})`, error);
-            if (!this.isSecondaryTrack(targetTextTrackIndex)) {
-                this.setSubtitleRenderPath('none');
-                this.#pendingSubtitleOffset = null;
-            }
+            if (!signal.aborted) this.reportSubtitleFailure(error, targetTextTrackIndex);
         });
     }
 

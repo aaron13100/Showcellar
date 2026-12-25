@@ -1,4 +1,10 @@
-// SlopTank modification notice: added or changed by SlopTank on 2026-11-15, 2026-11-29.
+// SlopTank modification notice: added or changed by SlopTank on 2026-11-15, 2026-11-29, 2026-12-25.
+/**
+ * For a request that waits on server work of unbounded length: it ends when the
+ * server answers or the caller's signal aborts it, never on a timer.
+ */
+export const NO_DEADLINE = Infinity;
+
 /** Prepare an AJAX request and optionally consume its response within the deadline. */
 export function getFetchPromise(request, readResponse) {
     const headers = request.headers || {};
@@ -98,6 +104,8 @@ export async function fetchWithTimeout(url, options = {}, timeoutMs = 30_000, re
     const start = performance.now();
     let timer;
     const deadline = new Promise((_, reject) => {
+        // A timer given Infinity fires at once, so no deadline means no timer.
+        if (timeoutMs === NO_DEADLINE) return;
         timer = setTimeout(() => {
             controller.abort();
             reject(new RequestTimeoutError(url, Math.round(performance.now() - start)));
