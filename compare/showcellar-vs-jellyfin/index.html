@@ -66,7 +66,18 @@
                 <p>Jellyfin started in December 2018. Its <a href="https://jellyfin.org/docs/general/about/">volunteer community</a> develops the software, writes documentation and helps users. The <a href="https://jellyfin.org/">server and official apps are free</a>. If your TV and plugins already work, a different Mac launcher alone is a poor reason to move.</p>
             </section>
         </div>
-        <!-- Speed comparison belongs here only after a fair, like-for-like measurement. -->
+        <section class="section-row" id="playback">
+            <div>
+                <h2>Which player showed the first picture sooner?</h2>
+                <p>With embedded English subtitles selected, Showcellar 0.2.0 showed the first picture sooner in all six paired desktop trials. From Play to the first frame, Showcellar took a median of <strong>1.58 seconds</strong> (0.87 to 3.18) and Jellyfin 12.4 took <strong>6.50 seconds</strong> (4.17 to 10.07).</p>
+                <p><strong>We detected no subtitle text on either player</strong> in the two minutes after each picture appeared. With subtitles off, results were mixed.</p>
+            </div>
+            <div>
+                <h3>How we tested</h3>
+                <p>On 26 December 2026 we tested fresh installs of both Mac servers and their web players in headless Chrome 150. They shared a busy 2015 Intel MacBook Air running macOS 12.7.6.</p>
+                <p>Both played the same six H.264 episodes of <cite>The Pitt</cite> directly. Each started with an empty subtitle cache and a fresh browser session, then reused that session for the next five episodes. We alternated which player went first.</p>
+            </div>
+        </section>
     </main>
     <footer class="site-footer wrap">
         <a class="wordmark" href="/Showcellar/"><span class="brand-mark" aria-hidden="true">s</span>Showcellar</a>
