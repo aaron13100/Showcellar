@@ -3,81 +3,108 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="Meet Showcellar: a media server for your own movies and shows, with a browser player and a library that stays on your computer.">
+    <title>Showcellar | Home media server for Mac</title>
+    <meta name="description" content="Turn your Mac into a media server for your movies and shows. See the Showcellar library and browser player, and check the latest Mac releases.">
+    <link rel="canonical" href="https://aaron13100.github.io/Showcellar/">
     <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Showcellar">
     <meta property="og:url" content="https://aaron13100.github.io/Showcellar/">
-    <meta property="og:title" content="Showcellar | Your library. Your evening.">
-    <meta property="og:description" content="Meet Showcellar: a media server for your own movies and shows, with a browser player and a library that stays on your computer.">
-    <meta name="twitter:card" content="summary">
-    <meta name="theme-color" content="#172c28">
-    <title>Showcellar | Your library. Your evening.</title>
-    <link rel="stylesheet" href="styles.css">
-    <link rel="stylesheet" href="library-preview.css">
-    <link rel="stylesheet" href="sections.css">
-    <link rel="stylesheet" href="responsive.css">
+    <meta property="og:title" content="Showcellar | Home media server for Mac">
+    <meta property="og:description" content="Turn your Mac into a media server for your movies and shows. See the Showcellar library and browser player, and check the latest Mac releases.">
+    <meta property="og:image" content="https://aaron13100.github.io/Showcellar/pictures/share.jpg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="The Showcellar browser player with Big Buck Bunny on screen.">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="theme-color" content="#f6f4ed">
+    <link rel="stylesheet" href="/Showcellar/styles.css">
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "Showcellar",
+        "url": "https://aaron13100.github.io/Showcellar/",
+        "applicationCategory": "MultimediaApplication",
+        "operatingSystem": "macOS 12 or later",
+        "description": "Put your own movies and shows in a library you can watch in your browser. Showcellar builds on Jellyfin and bundles the server and player in one Mac app."
+    }
+    </script>
 </head>
 <body>
     <a class="skip-link" href="#main">Skip to content</a>
     <header class="site-header wrap">
-        <a class="wordmark" href="#"><span class="brand-mark" aria-hidden="true">s</span>Showcellar</a>
+        <a class="wordmark" href="/Showcellar/"><span class="brand-mark" aria-hidden="true">s</span>Showcellar</a>
         <nav aria-label="Main navigation">
-            <a href="#watching">The experience</a>
-            <a href="#setup">Setup</a>
-            <a class="nav-release" href="#release">Download <span aria-hidden="true">&#8595;</span></a>
+            <a href="/Showcellar/#watching">See the app</a>
+            <a href="/Showcellar/help/">Help</a>
         </nav>
     </header>
-    <main id="main">
+    <main id="main" tabindex="-1">
         <section class="hero wrap" aria-labelledby="hero-title">
             <div class="hero-copy">
-                <p class="eyebrow"><span class="status-dot" aria-hidden="true"></span>A media server for your own collection</p>
-                <h1 id="hero-title">Your library.<br>Your evening.</h1>
-                <p class="hero-description">Showcellar is a media server based on Jellyfin. Play your own movies and shows in a web browser, and share links that keep working when files change.</p>
-                <div class="hero-actions">
-                    <a class="button" href="#release">Mac download status <span aria-hidden="true">&#8595;</span></a>
-                    <a class="text-link" href="https://github.com/aaron13100/Showcellar-server">Source code on GitHub <span aria-hidden="true">&#8599;</span></a>
-                </div>
-                <p class="hero-footnote">For Apple silicon and Intel Macs, macOS 12 or later.<br>The Mac download is temporarily unavailable while the next release is prepared.</p>
+                <h1 id="hero-title">Make your Mac a media server.</h1>
+                <p class="lead">Put your own movies and shows in a library you can watch in your browser. Showcellar builds on Jellyfin and bundles the server and player in one Mac app.</p>
+                <a class="button" href="https://github.com/aaron13100/Showcellar-server/releases">View releases on GitHub</a>
+                <p class="download-status">The Mac download is temporarily unavailable. Older releases use the name SlopTank.</p>
+                <p class="requirements">Apple silicon and Intel Macs with macOS 12 or later.</p>
             </div>
-            <figure class="library-figure">
-                <div class="library-preview" role="img" aria-label="Illustration of a Showcellar library with an abstract mountain film, a continue watching row, and an episode marked watched.">
-                    <div class="preview-top"><span class="preview-brand">showcellar</span><span class="preview-tabs">Home <span>Movies</span> <span>Shows</span></span><span class="preview-avatar">A</span></div>
-                    <div class="feature-art"><span class="art-sun"></span><span class="mountain mountain-back"></span><span class="mountain mountain-front"></span><div class="feature-copy"><span class="preview-kicker">YOUR MOVIE COLLECTION</span><strong>A little escape.</strong><span class="preview-play"><span aria-hidden="true">&#9654;</span> Resume</span></div></div>
-                    <div class="preview-library"><div class="preview-row-title"><strong>Continue watching</strong><span>View all <span aria-hidden="true">&#8594;</span></span></div><div class="poster-row"><div class="poster poster-coast"><span class="poster-number">01</span><span class="poster-caption">Along the coast</span><span class="preview-progress"><i></i></span></div><div class="poster poster-night"><span class="poster-number">02</span><span class="poster-caption">After the lights</span><span class="preview-progress"><i></i></span></div><div class="poster poster-studio"><span class="poster-number">03</span><span class="poster-caption">Studio afternoons</span><span class="watched-label">&#10003; Watched</span></div></div></div>
-                </div>
-                <figcaption>Illustrative library. Showcellar does not include movies or shows.</figcaption>
+            <figure class="shot hero-shot">
+                <picture>
+                    <source media="(max-width: 600px)" srcset="pictures/library-phone.webp" width="680" height="810">
+                    <img src="pictures/library.webp" width="880" height="820" alt="The Showcellar library, with Tears of Steel under Continue Watching and posters for three sample films." fetchpriority="high">
+                </picture>
+                <figcaption>Showcellar's library with three sample films.</figcaption>
             </figure>
         </section>
-        <section id="watching" class="watching-section" aria-labelledby="watching-title">
-            <div class="wrap watching-layout">
-                <div><p class="eyebrow">Made for the moment you press play</p><h2 id="watching-title">Less searching.<br>More watching.</h2></div>
-                <div class="watching-details">
-                    <article><span class="detail-number">01</span><div><h3>Find your next episode</h3><p>Browse seasons in the player, see your progress, and keep track of episodes you have watched.</p></div></article>
-                    <article><span class="detail-number">02</span><div><h3>Make subtitles comfortable</h3><p>Adjust subtitle appearance, including the background color and transparency, to suit the picture and your preferences.</p></div></article>
-                    <article><span class="detail-number">03</span><div><h3>Keep your links</h3><p>A link identifies a movie, show, season or episode in your library. Re-encoding or replacing its file keeps that title's link, so bookmarks can outlast a particular copy.</p></div></article>
+
+        <section id="watching" class="showcase" aria-labelledby="watching-title">
+            <div class="wrap">
+                <h2 id="watching-title">From library to playback</h2>
+                <div class="shot-grid">
+                    <figure class="shot">
+                        <picture>
+                            <source media="(max-width: 600px)" srcset="pictures/film-phone.webp" width="890" height="452">
+                            <img src="pictures/film.webp" width="1440" height="790" alt="Sintel's film page in Showcellar, with the Play button and subtitle menu." loading="lazy">
+                        </picture>
+                        <figcaption><strong>Choose what to watch.</strong> See a film's details and select subtitles before you play.</figcaption>
+                    </figure>
+                    <figure class="shot">
+                        <picture>
+                            <source media="(max-width: 600px)" srcset="pictures/playing-phone.webp" width="940" height="790">
+                            <img src="pictures/playing.webp" width="1440" height="790" alt="Big Buck Bunny playing in Showcellar, with the playback controls and timeline visible." loading="lazy">
+                        </picture>
+                        <figcaption><strong>Pick up where you left off.</strong> Resume a film from Continue Watching and play it in your browser.</figcaption>
+                    </figure>
                 </div>
+                <p class="credits">Cropped screenshots show Big Buck Bunny (© 2008 Blender Foundation, <a href="https://peach.blender.org/about/">bigbuckbunny.org</a>), Sintel (© Blender Foundation, <a href="https://durian.blender.org/sharing/">durian.blender.org</a>) and Tears of Steel (© Blender Foundation, <a href="https://mango.blender.org/about/">mango.blender.org</a>) under <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>.</p>
             </div>
         </section>
-        <section id="setup" class="setup-section wrap" aria-labelledby="setup-title">
-            <div class="section-heading"><div><p class="eyebrow">From your folders to your screen</p><h2 id="setup-title">A familiar place<br>for your collection.</h2></div><p>Showcellar installs like any Mac app and includes its server and web player; you do not need to install .NET or Python separately. The download is unavailable for now; these are the steps for when it returns.</p></div>
-            <ol class="setup-steps">
-                <li><span class="step-index">1</span><h3>Download and open</h3><p>Download the disk image (.dmg) and open it. Drag Showcellar to the Applications shortcut in the disk image.</p></li>
-                <li><span class="step-index">2</span><h3>Start the app</h3><p>Open Showcellar from Applications and choose Start Showcellar in the welcome window. The app starts the server and opens setup in your browser. Showcellar then stays in the menu bar at the top of the screen; choose Open Library there to return to your library.</p></li>
-                <li><span class="step-index">3</span><h3>Add your library</h3><p>Follow the browser setup to create your administrator account and choose your media folders. Let the library scan finish, then watch. Keep the Mac on while you watch.</p></li>
-            </ol>
-            <div class="setup-note"><strong>You bring the collection.</strong><p>Showcellar is server software, not a streaming subscription or a source of films. Add media you are entitled to use. Remote access requires additional network setup.</p></div>
+
+        <section id="setup" class="wrap section-row" aria-labelledby="setup-title">
+            <div>
+                <h2 id="setup-title">Set up Showcellar</h2>
+                <p>The Mac app opens setup in your browser. Choose your media folders and keep the Mac running while you watch.</p>
+            </div>
+            <a class="text-link" href="/Showcellar/help/#setup">Read the setup guide <span aria-hidden="true">&rarr;</span></a>
         </section>
-        <section id="release" class="release-section wrap" aria-labelledby="release-title">
-            <div class="release-panel"><div><p class="eyebrow"><span class="status-dot" aria-hidden="true"></span>Showcellar for macOS</p><h2 id="release-title">Mac download<br>unavailable for now.</h2><p>The download is temporarily unavailable while the next release is prepared. Showcellar is open source, and its source code is on GitHub in the meantime.</p><p>One app for Apple silicon and Intel Macs. Needs macOS 12 or later, a web browser, and space for your library.</p></div><div class="release-links"><a class="button button-light" href="https://github.com/aaron13100/Showcellar-server">Server and Mac app source <span aria-hidden="true">&#8599;</span></a><a class="text-link" href="https://github.com/aaron13100/Showcellar">Web client source <span aria-hidden="true">&#8599;</span></a><a class="text-link" href="https://github.com/aaron13100/Showcellar-server/releases/download/v0.1.0/SlopTank-0.1.0-ffmpeg-corresponding-source.tar.gz">FFmpeg source for SlopTank 0.1.0</a></div></div>
-        </section>
-        <section class="questions wrap" aria-labelledby="questions-title">
-            <p class="eyebrow">A few useful details</p><h2 id="questions-title">Before you get started.</h2>
-            <details><summary>What is a media server?</summary><p>It is an application that organizes and serves media stored on a computer. Showcellar runs on that computer, while its web player lets you browse and watch the library from a browser.</p></details>
-            <details><summary>Does it come with anything to watch?</summary><p>No. You supply your own movies and shows. The artwork on this page is an illustration, not an included catalogue.</p></details>
-            <details><summary>How does Showcellar differ from Jellyfin?</summary><p>Showcellar builds on Jellyfin's media server and web client. It adds a Mac app that bundles the server and web player and opens browser setup, title-based permanent links, and changes to episode browsing and subtitle controls. Jellyfin is a separate project; this is not its official website.</p></details>
-            <details><summary>How do I update Showcellar?</summary><p>Download the new version from this page, choose Quit Showcellar from the menu bar icon, open the download and drag Showcellar to Applications to replace the old one. Your library and settings are kept.</p></details>
-            <details><summary>Where can I find source and licence information?</summary><p>Showcellar is open-source software based on Jellyfin, under the GNU General Public License (GPL). Bundled components also use the GNU Lesser General Public License (LGPL) and other licences. The <a href="https://github.com/aaron13100/Showcellar-server">server and Mac app source</a> and the <a href="https://github.com/aaron13100/Showcellar">web client source</a> are on GitHub, each with its licence file. The Mac app also carries its licence texts and third-party notices inside, in Contents/SharedSupport/ReleaseMaterials.</p></details>
+
+        <section id="release" class="wrap" aria-labelledby="release-title">
+            <div class="release-panel">
+                <div>
+                    <h2 id="release-title">Showcellar source code</h2>
+                    <p>Showcellar's server, Mac app and web player source are on GitHub.</p>
+                </div>
+                <ul class="release-links">
+                    <li><a href="https://github.com/aaron13100/Showcellar-server">Server and Mac app source</a></li>
+                    <li><a href="https://github.com/aaron13100/Showcellar">Web player source</a></li>
+                    <li><a href="https://github.com/aaron13100/Showcellar-server/releases/download/v0.1.0/SlopTank-0.1.0-ffmpeg-corresponding-source.tar.gz">FFmpeg source for SlopTank 0.1.0</a></li>
+                </ul>
+            </div>
         </section>
     </main>
-    <footer class="site-footer wrap"><a class="wordmark" href="#"><span class="brand-mark" aria-hidden="true">s</span>Showcellar</a><p>Your media. A place to watch it.</p><a href="https://jellyfin.org/">With thanks to Jellyfin <span aria-hidden="true">&#8599;</span></a></footer>
+    <footer class="site-footer wrap">
+        <a class="wordmark" href="/Showcellar/"><span class="brand-mark" aria-hidden="true">s</span>Showcellar</a>
+        <p>Built on <a href="https://jellyfin.org/">Jellyfin</a></p>
+    </footer>
 </body>
 </html>
