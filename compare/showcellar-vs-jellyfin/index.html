@@ -41,7 +41,7 @@
     <main id="main" class="wrap help-page comparison" tabindex="-1">
         <div class="page-intro">
             <h1>Showcellar vs Jellyfin</h1>
-            <p class="lead">Both have a free Mac app. Start with <a href="https://jellyfin.org/docs/general/installation/macos/">Jellyfin for macOS</a> if you watch on a TV or rely on plugins. Consider Showcellar if you often replace video files and want to keep links to your favorite episodes.</p>
+            <p class="lead">Both have a free Mac app. If you watch on a TV, check which Jellyfin apps we tried with Showcellar. If you often replace video files, see how Showcellar keeps your episode links working.</p>
             <p class="guide-status">Showcellar is an <a href="https://github.com/aaron13100/Showcellar-server">independent project based on Jellyfin</a>. Jellyfin does not endorse it. <a class="text-link" href="/Showcellar/#release">Download Showcellar for Mac</a></p>
         </div>
         <div class="help-layout">
@@ -51,9 +51,9 @@
                     <tr><th scope="col">Your priority</th><th scope="col">Where to start</th></tr>
                 </thead>
                 <tbody>
-                    <tr><th scope="row">A TV remote</th><td><a href="https://jellyfin.org/downloads/clients/">Jellyfin has official apps</a> for Roku, Android TV and Fire TV. Try the app on your TV first.</td></tr>
+                    <tr><th scope="row">A TV remote</th><td>Jellyfin for Android TV 0.20.3 played a test video from Showcellar 0.2.0 with a separate English subtitle file in an emulator. See <a href="/Showcellar/help/#watch-on-tv">Watch on your TV</a> for setup steps and the limits of our tests.</td></tr>
                     <tr><th scope="row">A different server later</th><td><a href="https://jellyfin.org/downloads/server/">Jellyfin offers server downloads</a> for Windows, Linux and macOS.</td></tr>
-                    <tr><th scope="row">An existing plugin</th><td>Stay with Jellyfin if you depend on its <a href="https://jellyfin.org/docs/general/server/plugins/">plugin catalog</a>. Check compatibility before switching.</td></tr>
+                    <tr><th scope="row">An existing plugin</th><td>We installed all 36 plugins offered by the default <a href="https://jellyfin.org/docs/general/server/plugins/">Jellyfin catalog</a> on Showcellar 0.2.0. Reports listed our movie and OPDS listed our test book. Showcellar 0.2.0 and 0.2.1 cannot load DLNA 13’s device profiles. We didn’t test third-party accounts or live TV.</td></tr>
                     <tr><th scope="row">Links to episodes</th><td>Consider Showcellar if you bookmark individual episodes and often replace the video files.</td></tr>
                     <tr><th scope="row">A list of what to watch</th><td>Showcellar has My List built in, with its own row on Home. Jellyfin has <a href="https://features.jellyfin.org/posts/576">a watchlist planned</a>, and plugins can add one today.</td></tr>
                     <tr><th scope="row">A tidy Continue Watching row</th><td>Showcellar can remove a title from the row without marking it watched, which also clears your place in it. In Jellyfin this is <a href="https://features.jellyfin.org/posts/517">planned</a>.</td></tr>
@@ -78,6 +78,7 @@
                 <h3>How we tested</h3>
                 <p>On 26 December 2026 we tested fresh installs of both Mac servers and their web players in headless Chrome 150. They shared a busy 2015 Intel MacBook Air running macOS 12.7.6.</p>
                 <p>Both played the same six H.264 episodes of <cite>The Pitt</cite> directly. Each started with an empty subtitle cache and a fresh browser session, then reused that session for the next five episodes. We alternated which player went first.</p>
+                <p><a href="https://github.com/aaron13100/Showcellar-server/releases/tag/v0.2.1">Showcellar 0.2.1</a> changes how the web player waits for embedded subtitles.</p>
             </div>
         </section>
     </main>

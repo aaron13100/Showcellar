@@ -114,7 +114,7 @@
                     </details>
                     <details>
                         <summary>Can I watch on my phone or another computer?</summary>
-                        <p>On your home network, choose <strong>Open on Another Device...</strong> from the Showcellar menu bar icon. Enter the address it shows in the other device's browser. Keep Showcellar running on the Mac while you watch.</p>
+                        <p>On your home network, choose <strong>Open on Another Device...</strong> from the Showcellar menu bar icon. Enter the address it shows in the other device's browser. Keep Showcellar running on the Mac while you watch. For Jellyfin apps, see <a href="#watch-on-tv">Watch on your TV</a>.</p>
                     </details>
                     <details>
                         <summary>Where are the source code and licences?</summary>
@@ -123,6 +123,26 @@
                 </div>
             </section>
         </div>
+        <section class="section-row" id="watch-on-tv" aria-labelledby="watch-title">
+            <div>
+                <h2 id="watch-title">Watch on your TV</h2>
+                <p>Keep Showcellar running on your Mac and connect your Android TV to the same home network.</p>
+                <ol class="setup-steps">
+                    <li>On your Mac, choose <strong>Open on Another Device...</strong> from the Showcellar menu bar icon.</li>
+                    <li>Open <a href="https://jellyfin.org/downloads/clients/">Jellyfin for Android TV</a>. Add a server and enter the full address shown on your Mac, including the port number.</li>
+                    <li>Sign in with your Showcellar username and password, then choose a movie or episode.</li>
+                </ol>
+            </div>
+            <div>
+                <h3>Which apps have we tried?</h3>
+                <p><strong>Tested in emulators with Showcellar 0.2.0.</strong> Jellyfin for Android TV 0.20.3 retried a failed stream, played a test video with a separate English subtitle file and let us fast-forward. After the emulator restarted, we resumed at the saved position.</p>
+                <p>Jellyfin for Android 2.7.3 Libre played with captions before its native player crashed in the phone emulator. We couldn’t verify seeking or resume on the phone.</p>
+                <p>If a player closes unexpectedly, Showcellar 0.2.0 and 0.2.1 can save a resume point several minutes too far ahead. Check the time when you return.</p>
+                <p><strong>Tested on Linux.</strong> With the Jellyfin for Kodi 2.2.0+py3 add-on, we signed in, synced a library and played a silent H.264 video in Kodi 21.3. We used a Linux build of the Showcellar 0.2.0 source.</p>
+                <p><strong>Not tried with Showcellar.</strong> iPhone, Apple TV, Roku, LG, Samsung, Xbox and Fire TV.</p>
+                <p>The Jellyfin project maintains the Android apps. Showcellar is developed independently.</p>
+            </div>
+        </section>
     </main>
     <footer class="site-footer wrap">
         <a class="wordmark" href="/Showcellar/"><span class="brand-mark" aria-hidden="true">s</span>Showcellar</a>
