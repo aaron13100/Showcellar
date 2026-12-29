@@ -52,7 +52,8 @@ img { display: block; width: 100%; height: auto; }
 }
 
 .site-header { border-bottom: 1px solid var(--line); }
-.site-header nav { display: flex; flex-wrap: wrap; gap: .25rem clamp(.25rem, 2vw, 1.5rem); }
+:is(.site-header, .site-footer) nav { display: flex; flex-wrap: wrap; gap: .25rem clamp(.25rem, 2vw, 1.5rem); }
+.site-footer nav a { display: inline-flex; align-items: center; min-height: 44px; }
 
 .site-header nav a, .wordmark {
     display: inline-flex;

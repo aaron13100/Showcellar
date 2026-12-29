@@ -1,0 +1,94 @@
+/* Terms, privacy, legal notice and withdrawal pages. Loaded after styles.css. */
+.legal-page { padding-top: clamp(2.25rem, 5vw, 4.5rem); }
+.legal-page .page-intro { margin-bottom: clamp(1.5rem, 4vw, 3rem); }
+.legal-page .page-intro h1 { font-size: clamp(2.125rem, 4vw, 3.5rem); overflow-wrap: break-word; }
+.legal-page h2 { font-size: clamp(1.375rem, 2vw, 1.75rem); letter-spacing: -.025em; line-height: 1.2; }
+.legal-page h3 { margin-top: 1.6rem; }
+.legal-page :where(p, ul, ol, dl) { margin-block: .85rem 0; }
+.legal-page :where(ul, ol) { padding-left: 1.25rem; }
+.legal-page li + li { margin-top: .45rem; }
+.legal-page a { overflow-wrap: anywhere; }
+
+.legal-summary {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: clamp(1.75rem, 4vw, 3.75rem);
+    margin-bottom: clamp(1.75rem, 4vw, 3rem);
+}
+
+.legal-summary .button { margin-top: .5rem; }
+.legal-summary section p + h2 { margin-top: 2rem; }
+.legal-page .contents { padding: 0; list-style: none; }
+.legal-page .contents li + li { margin: 0; }
+.contents a { display: inline-flex; align-items: center; min-height: 44px; }
+
+.legal-section {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    gap: .25rem clamp(1.75rem, 4vw, 3.75rem);
+    padding-block: clamp(1.5rem, 3vw, 2.5rem);
+    border-top: 1px solid var(--line);
+}
+
+.legal-section > div > :first-child { margin-top: 0; }
+
+.facts div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 0 1.25rem; padding-block: .5rem; }
+.facts div + div { border-top: 1px solid var(--line); }
+.facts dt { font-weight: 700; line-height: 1.6; }
+.facts dd { margin: 0; line-height: 1.6; }
+
+.paper {
+    margin-top: 1rem;
+    padding: clamp(1rem, 2.5vw, 1.75rem);
+    border: 1px solid var(--ink);
+    background: var(--surface);
+}
+
+.paper > :first-child { margin-top: 0; }
+.paper .point { padding-left: 1.25rem; }
+
+.withdraw-form { padding: clamp(1.25rem, 3vw, 2.25rem); border-radius: .9rem; background: var(--mist); }
+.withdraw-form label { display: block; font-weight: 700; line-height: 1.6; }
+.withdraw-form input:not([type="hidden"]) {
+    display: block;
+    width: 100%;
+    min-height: 48px;
+    margin-top: .3rem;
+    padding: .6rem .75rem;
+    border: 1px solid #5d6f67;
+    border-radius: .45rem;
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+}
+
+.field-help { display: block; color: var(--muted); font-size: .9375rem; }
+.withdraw-form .button { margin-top: 1.5rem; font: inherit; font-weight: 700; cursor: pointer; }
+.legal-page :where(input, button, .table-scroll):focus-visible { outline: 3px solid #934528; outline-offset: 3px; }
+
+.table-scroll { margin-top: 1rem; overflow-x: auto; }
+.legal-page table { width: 100%; border-collapse: collapse; line-height: 1.5; }
+.legal-page :where(th, td) {
+    padding: .65rem 1rem .65rem 0;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+    vertical-align: top;
+}
+
+mark.to-confirm { padding: 0 .25rem; background: #ffe28a; color: #172e28; }
+
+@media (max-width: 700px) {
+    .legal-summary, .legal-section { grid-template-columns: minmax(0, 1fr); }
+    .legal-section h2 { margin-bottom: .75rem; }
+    .facts div { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media print {
+    .site-header, .site-footer, .skip-link, .legal-summary nav { display: none; }
+    .legal-section { display: block; }
+}
+
+@media (forced-colors: active) {
+    .withdraw-form { border: 1px solid CanvasText; }
+    .legal-page :where(input, button, .table-scroll):focus-visible { outline-color: Highlight; }
+}
